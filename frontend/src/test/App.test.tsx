@@ -6,6 +6,7 @@ import { AuthProvider } from "../context/AuthContext";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import { AdminPage } from "../pages/AdminPage";
 import { FinancePage } from "../pages/FinancePage";
+import { InventoryPage } from "../pages/InventoryPage";
 import { IntelligencePage } from "../pages/IntelligencePage";
 import { MrpPage } from "../pages/MrpPage";
 import { QualityPage } from "../pages/QualityPage";
@@ -332,5 +333,26 @@ describe("FactoryMind Frontend Components & Pages", () => {
     );
     await waitFor(() => expect(screen.getByText(/Registered Manufacturing Plants/i)).toBeInTheDocument());
     expect(screen.getByText("FAC-1")).toBeInTheDocument();
+  });
+
+  it("renders InventoryPage with valuation and supplier scorecards", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/inventory/valuation")) {
+        return new Response(JSON.stringify({ total_valuation_usd: 42500, by_warehouse: { Pune: 42500 } }), { status: 200 });
+      }
+      if (u.includes("/inventory/suppliers/scorecards")) {
+        return new Response(JSON.stringify({ items: [{ supplier_id: 1, code: "SUP-1", name: "Apex Alloys", reliability_score: 96.5, lead_time_days: 5, tier: "preferred", total_spend_usd: 4800 }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <InventoryPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Supplier Reliability Scorecards/i)).toBeInTheDocument());
+    expect(screen.getByText("Apex Alloys")).toBeInTheDocument();
   });
 });

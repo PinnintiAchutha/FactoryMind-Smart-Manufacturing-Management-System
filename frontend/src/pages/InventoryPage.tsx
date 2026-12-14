@@ -15,6 +15,7 @@ export const InventoryPage: React.FC = () => {
   const [materials, setMaterials] = useState<RawMaterial[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [movements, setMovements] = useState<any[]>([]);
+  const [scorecards, setScorecards] = useState<any[]>([]);
   const [valuation, setValuation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,7 @@ export const InventoryPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [invRes, whRes, supRes, matRes, poRes, valRes, movRes] = await Promise.all([
+      const [invRes, whRes, supRes, matRes, poRes, valRes, movRes, scRes] = await Promise.all([
         apiRequest<InventoryItem[]>("/inventory/items"),
         apiRequest<Warehouse[]>("/inventory/warehouses"),
         apiRequest<Supplier[]>("/inventory/suppliers"),
@@ -63,6 +64,7 @@ export const InventoryPage: React.FC = () => {
         apiRequest<PurchaseOrder[]>("/inventory/purchase-orders"),
         apiRequest<any>("/inventory/valuation"),
         apiRequest<any[]>("/inventory/movements?limit=50"),
+        apiRequest<{ items: any[] }>("/inventory/suppliers/scorecards"),
       ]);
       setItems(invRes);
       setWarehouses(whRes);
@@ -71,6 +73,7 @@ export const InventoryPage: React.FC = () => {
       setPurchaseOrders(poRes);
       setValuation(valRes);
       setMovements(movRes);
+      setScorecards(scRes.items || []);
       if (invRes.length) setMoveForm((m) => ({ ...m, inventory_item_id: invRes[0].id }));
       if (supRes.length) setPoForm((p) => ({ ...p, supplier_id: supRes[0].id }));
       if (whRes.length) setPoForm((p) => ({ ...p, warehouse_id: whRes[0].id }));
@@ -220,20 +223,36 @@ export const InventoryPage: React.FC = () => {
         />
       </div>
 
-      <div>
-        <h2 className="text-lg font-semibold mb-3">Stock Movement Ledger</h2>
-        <DataTable
-          data={movements}
-          pageSize={6}
-          columns={[
-            { key: "t", header: "Type", render: (m) => <StatusBadge value={m.movement_type} /> },
-            { key: "i", header: "Item ID", render: (m) => `#${m.inventory_item_id}` },
-            { key: "q", header: "Qty", render: (m) => m.quantity },
-            { key: "ref", header: "Reference", render: (m) => m.reference_number || "-" },
-            { key: "by", header: "Performed By", render: (m) => m.performed_by },
-            { key: "dt", header: "Timestamp", render: (m) => new Date(m.created_at).toLocaleString() },
-          ]}
-        />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div>
+          <h2 className="text-lg font-semibold mb-3">Stock Movement Ledger</h2>
+          <DataTable
+            data={movements}
+            pageSize={6}
+            columns={[
+              { key: "t", header: "Type", render: (m) => <StatusBadge value={m.movement_type} /> },
+              { key: "i", header: "Item ID", render: (m) => `#${m.inventory_item_id}` },
+              { key: "q", header: "Qty", render: (m) => m.quantity },
+              { key: "ref", header: "Reference", render: (m) => m.reference_number || "-" },
+              { key: "by", header: "Performed By", render: (m) => m.performed_by },
+              { key: "dt", header: "Timestamp", render: (m) => new Date(m.created_at).toLocaleString() },
+            ]}
+          />
+        </div>
+        <div>
+          <h2 className="text-lg font-semibold mb-3">Supplier Reliability Scorecards</h2>
+          <DataTable
+            data={scorecards}
+            pageSize={6}
+            columns={[
+              { key: "n", header: "Supplier", render: (s) => <span className="font-semibold">{s.name}</span> },
+              { key: "t", header: "Tier", render: (s) => <StatusBadge value={s.tier === "preferred" ? "active" : "warning"} /> },
+              { key: "r", header: "Reliability", render: (s) => `${s.reliability_score}%` },
+              { key: "l", header: "Lead Time", render: (s) => `${s.lead_time_days}d` },
+              { key: "sp", header: "Spend", render: (s) => `$${s.total_spend_usd.toLocaleString()}` },
+            ]}
+          />
+        </div>
       </div>
 
       <Modal open={showMoveModal} title="Record Stock Movement" onClose={() => setShowMoveModal(false)}>

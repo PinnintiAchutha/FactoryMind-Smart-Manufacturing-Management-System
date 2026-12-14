@@ -64,6 +64,10 @@ def test_notifications_and_backup_restore(client, auth_headers):
     prefs = client.put("/api/v1/notifications/preferences", headers=headers, json={"low_inventory_enabled": True})
     assert prefs.status_code == 200
 
+    nsum = client.get("/api/v1/notifications/summary", headers=headers)
+    assert nsum.status_code == 200
+    assert nsum.json()["total"] >= 1
+
     bkp = client.post("/api/v1/admin/backups?label=pytest", headers=headers)
     assert bkp.status_code == 201
     fname = bkp.json()["filename"]

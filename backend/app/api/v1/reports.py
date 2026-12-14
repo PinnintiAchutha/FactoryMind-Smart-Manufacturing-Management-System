@@ -16,6 +16,19 @@ router = APIRouter(prefix="/reports", tags=["Reports & Analytics"])
 SUPPORTED_TYPES = {"production", "machines", "inventory", "quality", "workforce", "maintenance"}
 
 
+@router.get("")
+def list_report_catalog(_current_user: User = Depends(get_current_user)):
+    """Return catalog of available enterprise manufacturing reports and export formats."""
+    return {
+        "formats": ["json", "csv", "pdf"],
+        "filters": ["start_date", "end_date", "factory_id"],
+        "reports": [
+            {"id": rtype, "preview_url": f"/api/v1/reports/{rtype}", "csv_url": f"/api/v1/reports/{rtype}/export/csv", "pdf_url": f"/api/v1/reports/{rtype}/export/pdf"}
+            for rtype in sorted(SUPPORTED_TYPES)
+        ],
+    }
+
+
 @router.get("/{report_type}")
 def preview_report(
     report_type: str,

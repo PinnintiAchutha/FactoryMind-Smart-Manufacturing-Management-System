@@ -29,6 +29,20 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
 
 
+def validate_password_strength(password: str) -> None:
+    """Enforce enterprise password complexity (min 8 chars, upper, lower, and digit)."""
+    if (
+        len(password) < 8
+        or not any(c.isupper() for c in password)
+        or not any(c.islower() for c in password)
+        or not any(c.isdigit() for c in password)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 8 characters and include uppercase, lowercase, and numeric characters",
+        )
+
+
 def create_access_token(subject: str, extra_claims: Optional[dict] = None) -> str:
     """Generate a signed JWT access token."""
     settings = get_settings()

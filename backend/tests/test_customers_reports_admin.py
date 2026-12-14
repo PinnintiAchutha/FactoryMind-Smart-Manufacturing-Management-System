@@ -37,6 +37,10 @@ def test_customer_order_lifecycle_and_summary(client, auth_headers):
 
 def test_reports_preview_csv_and_pdf_exports(client, auth_headers):
     headers = auth_headers("admin")
+    catalog = client.get("/api/v1/reports", headers=headers)
+    assert catalog.status_code == 200
+    assert len(catalog.json()["reports"]) == 6
+
     for rtype in ("production", "machines", "inventory", "quality", "workforce", "maintenance"):
         prev = client.get(f"/api/v1/reports/{rtype}", headers=headers)
         assert prev.status_code == 200

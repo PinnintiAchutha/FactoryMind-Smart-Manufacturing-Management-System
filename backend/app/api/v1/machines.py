@@ -260,3 +260,19 @@ def machine_health_ranking(db: Session = Depends(get_db), _current_user: User = 
             }
         )
     return {"items": ranked}
+
+
+@router.get("/sensors/anomalies", response_model=List[SensorReadingOut])
+def list_anomalous_sensor_readings(
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return recent anomalous IoT sensor readings across all factory machines."""
+    return (
+        db.query(MachineSensorReading)
+        .filter(MachineSensorReading.anomaly_flag.is_(True))
+        .order_by(MachineSensorReading.recorded_at.desc())
+        .limit(limit)
+        .all()
+    )

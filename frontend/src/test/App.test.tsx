@@ -9,6 +9,7 @@ import { IntelligencePage } from "../pages/IntelligencePage";
 import { MrpPage } from "../pages/MrpPage";
 import { QualityPage } from "../pages/QualityPage";
 import { ReportsPage } from "../pages/ReportsPage";
+import { WorkforcePage } from "../pages/WorkforcePage";
 
 const ThemeProbe = () => {
   const { theme, toggleTheme } = useTheme();
@@ -293,5 +294,25 @@ describe("FactoryMind Frontend Components & Pages", () => {
     );
     await waitFor(() => expect(screen.getByText(/Statistical Process Control \(SPC\) Capability/i)).toBeInTheDocument());
     expect(screen.getByText(/Pareto Defect Breakdown/i)).toBeInTheDocument();
+  });
+
+  it("renders WorkforcePage with skill coverage and department productivity", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/workforce/analytics/departments")) {
+        return new Response(JSON.stringify({ items: [{ department_id: 1, code: "CNC", name: "CNC Machining", headcount: 2, avg_productivity_score: 94, target_efficiency_pct: 90, meets_target: true }] }), { status: 200 });
+      }
+      if (u.includes("/workforce/analytics")) {
+        return new Response(JSON.stringify({ total_employees: 2, avg_productivity_score: 94, attendance_rate_pct: 100, total_overtime_hours: 1, skill_distribution: { PLC: 2 } }), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <WorkforcePage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Department Productivity vs Target/i)).toBeInTheDocument());
   });
 });

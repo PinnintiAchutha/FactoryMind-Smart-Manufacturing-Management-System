@@ -453,3 +453,30 @@ def get_low_stock_replenishment_alerts(db: Session = Depends(get_db), _current_u
         )
     alerts.sort(key=lambda a: (0 if a["severity"] == "critical" else 1, -a["estimated_cost_usd"]))
     return {"alert_count": len(alerts), "total_estimated_cost_usd": round(sum(a["estimated_cost_usd"] for a in alerts), 2), "items": alerts}
+
+
+@router.get("/warehouses/summary")
+def get_warehouses_summary(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Compute SKU counts, on-hand quantity, low-stock counts, and valuation per warehouse."""
+    warehouses = db.query(Warehouse).order_by(Warehouse.id.asc()).all()
+    items = db.query(InventoryItem).options(joinedload(InventoryItem.raw_material)).all()
+
+    summary = []
+    for wh in warehouses:
+        wh_items = [i for i in items if i.warehouse_id == wh.id]
+        valuation = sum(i.quantity_on_hand * (i.raw_material.unit_cost if i.raw_material else 0.0) for i in wh_items)
+        low_count = sum(1 for i in wh_items if i.raw_material and i.quantity_on_hand <= i.raw_material.reorder_point)
+        summary.append(
+            {
+                "warehouse_id": wh.id,
+                "code": wh.code,
+                "name": wh.name,
+                "factory_id": wh.factory_id,
+                "capacity_sqm": wh.capacity_sqm,
+                "sku_count": len(wh_items),
+                "total_units_on_hand": round(sum(i.quantity_on_hand for i in wh_items), 2),
+                "low_stock_skus": low_count,
+                "valuation_usd": round(valuation, 2),
+            }
+        )
+    return {"items": summary}

@@ -8,6 +8,7 @@ import { AdminPage } from "../pages/AdminPage";
 import { FinancePage } from "../pages/FinancePage";
 import { InventoryPage } from "../pages/InventoryPage";
 import { MachinesPage } from "../pages/MachinesPage";
+import { ProductionPage } from "../pages/ProductionPage";
 import { IntelligencePage } from "../pages/IntelligencePage";
 import { MrpPage } from "../pages/MrpPage";
 import { QualityPage } from "../pages/QualityPage";
@@ -382,5 +383,29 @@ describe("FactoryMind Frontend Components & Pages", () => {
     );
     await waitFor(() => expect(screen.getByText(/Maintenance Spend/i)).toBeInTheDocument());
     expect(screen.getByText("$1,450")).toBeInTheDocument();
+  });
+
+  it("renders ProductionPage with scrap analytics KPI strip", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/production/orders")) {
+        return new Response(JSON.stringify({ items: [{ id: 1, order_number: "PO-001", product_id: 1, factory_id: 1, target_quantity: 500, completed_quantity: 420, scrap_quantity: 8, priority: "high", status: "in_progress", due_date: new Date().toISOString(), product_name: "Hydraulic Spindle", factory_name: "Pune" }], total: 1, page: 1, page_size: 100, total_pages: 1 }), { status: 200 });
+      }
+      if (u.includes("/production/analytics/scrap")) {
+        return new Response(JSON.stringify({ total_completed_units: 1200, total_scrap_units: 24, scrap_rate_pct: 1.96, total_scrap_cost_usd: 1560, top_scrap_orders: [] }), { status: 200 });
+      }
+      if (u.includes("/production/capacity")) {
+        return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <ProductionPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Scrap Cost Impact/i)).toBeInTheDocument());
+    expect(screen.getByText("$1,560")).toBeInTheDocument();
   });
 });

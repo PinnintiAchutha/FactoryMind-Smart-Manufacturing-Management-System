@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Calendar, Download, Layers, Plus, Trash2, Upload } from "lucide-react";
 import { apiRequest, downloadFile } from "../api/client";
-import { DataTable, ErrorBanner, HorizontalBarChart, LoadingState, Modal, StatusBadge } from "../components/UI";
+import { DataTable, ErrorBanner, HorizontalBarChart, KpiCard, LoadingState, Modal, StatusBadge } from "../components/UI";
 import { useAuth } from "../context/AuthContext";
 import type { Factory, Machine, PaginatedResponse, Product, ProductionBatch, ProductionOrder } from "../types";
 
@@ -16,6 +16,7 @@ export const ProductionPage: React.FC = () => {
   const [batches, setBatches] = useState<ProductionBatch[]>([]);
   const [schedules, setSchedules] = useState<any[]>([]);
   const [capacity, setCapacity] = useState<any[]>([]);
+  const [scrapStats, setScrapStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -64,7 +65,7 @@ export const ProductionPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [ordRes, prodRes, facRes, machRes, batRes, capRes, schedRes] = await Promise.all([
+      const [ordRes, prodRes, facRes, machRes, batRes, capRes, schedRes, scrapRes] = await Promise.all([
         apiRequest<PaginatedResponse<ProductionOrder>>("/production/orders?page_size=100"),
         apiRequest<Product[]>("/production/products"),
         apiRequest<Factory[]>("/organizations/factories"),
@@ -72,6 +73,7 @@ export const ProductionPage: React.FC = () => {
         apiRequest<ProductionBatch[]>("/production/batches"),
         apiRequest<{ items: any[] }>("/production/capacity"),
         apiRequest<any[]>("/production/schedules"),
+        apiRequest<any>("/production/analytics/scrap"),
       ]);
       setOrders(ordRes.items);
       setProducts(prodRes);
@@ -80,6 +82,7 @@ export const ProductionPage: React.FC = () => {
       setBatches(batRes);
       setCapacity(capRes.items);
       setSchedules(schedRes);
+      setScrapStats(scrapRes);
       if (prodRes.length) setOrderForm((f) => ({ ...f, product_id: prodRes[0].id }));
       if (facRes.length) setOrderForm((f) => ({ ...f, factory_id: facRes[0].id }));
       if (ordRes.items.length) {
@@ -216,6 +219,15 @@ export const ProductionPage: React.FC = () => {
       {importMessage && (
         <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-700 dark:text-emerald-300">
           {importMessage}
+        </div>
+      )}
+
+      {scrapStats && (
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <KpiCard label="Completed Units" value={scrapStats.total_completed_units.toLocaleString()} accent="emerald" />
+          <KpiCard label="Scrap Units" value={scrapStats.total_scrap_units.toLocaleString()} accent="amber" />
+          <KpiCard label="Scrap Rate" value={`${scrapStats.scrap_rate_pct}%`} accent={scrapStats.scrap_rate_pct > 5 ? "rose" : "blue"} />
+          <KpiCard label="Scrap Cost Impact" value={`$${scrapStats.total_scrap_cost_usd.toLocaleString()}`} accent="rose" />
         </div>
       )}
 

@@ -420,3 +420,36 @@ def get_supplier_scorecards(db: Session = Depends(get_db), _current_user: User =
             }
         )
     return {"items": items}
+
+
+@router.get("/alerts/low-stock")
+def get_low_stock_replenishment_alerts(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Return low-stock inventory items ranked by deficit ratio and estimated replenishment cost."""
+    items = (
+        db.query(InventoryItem)
+        .options(joinedload(InventoryItem.raw_material), joinedload(InventoryItem.warehouse))
+        .all()
+    )
+    alerts = []
+    for item in items:
+        mat = item.raw_material
+        if not mat or item.quantity_on_hand > mat.reorder_point:
+            continue
+        deficit = max(0.0, mat.reorder_point - item.quantity_on_hand)
+        recommended_qty = round(max(deficit + mat.safety_stock, mat.reorder_point), 2)
+        alerts.append(
+            {
+                "inventory_item_id": item.id,
+                "warehouse_name": item.warehouse.name if item.warehouse else f"#{item.warehouse_id}",
+                "material_sku": mat.sku,
+                "material_name": mat.name,
+                "quantity_on_hand": item.quantity_on_hand,
+                "reorder_point": mat.reorder_point,
+                "safety_stock": mat.safety_stock,
+                "severity": "critical" if item.quantity_on_hand <= mat.safety_stock else "warning",
+                "recommended_order_qty": recommended_qty,
+                "estimated_cost_usd": round(recommended_qty * mat.unit_cost, 2),
+            }
+        )
+    alerts.sort(key=lambda a: (0 if a["severity"] == "critical" else 1, -a["estimated_cost_usd"]))
+    return {"alert_count": len(alerts), "total_estimated_cost_usd": round(sum(a["estimated_cost_usd"] for a in alerts), 2), "items": alerts}

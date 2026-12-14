@@ -163,3 +163,25 @@ def workforce_analytics(db: Session = Depends(get_db), _current_user: User = Dep
         "total_overtime_hours": round(sum(a.overtime_hours for a in attendance), 1),
         "skill_distribution": skill_counts,
     }
+
+
+@router.get("/shifts/coverage")
+def shift_coverage_summary(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Summarize shift staffing coverage by shift type and assigned production line."""
+    shifts = db.query(ShiftSchedule).all()
+    by_shift = {"morning": 0, "afternoon": 0, "night": 0}
+    by_line: dict[str, int] = {}
+    unique_employees: dict[str, set[int]] = {"morning": set(), "afternoon": set(), "night": set()}
+
+    for s in shifts:
+        if s.shift_name in by_shift:
+            by_shift[s.shift_name] += 1
+            unique_employees[s.shift_name].add(s.employee_id)
+        by_line[s.assigned_line] = by_line.get(s.assigned_line, 0) + 1
+
+    return {
+        "total_assignments": len(shifts),
+        "assignments_by_shift": by_shift,
+        "unique_operators_by_shift": {k: len(v) for k, v in unique_employees.items()},
+        "assignments_by_line": by_line,
+    }

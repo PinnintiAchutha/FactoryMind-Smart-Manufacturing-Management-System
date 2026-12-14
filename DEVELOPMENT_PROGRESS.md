@@ -35,3 +35,15 @@
   - **PR #14 (`feat/workforce-department-productivity`)**: `GET /api/v1/workforce/analytics/departments` department headcount, output & target efficiency check.
   - **PR #15 (`feat/customers-tier-revenue`)**: `GET /api/v1/customers/reports/by-tier` customer order volume & revenue by tier.
   - **PR #16 (`feat/ml-feature-importance`)**: `GET /api/v1/ml/models/{model_key}/features` Scikit-learn feature importance & validated metrics explainability.
+- **Milestone 5 — Batch 3 Feature PRs (`PR #17` – `PR #27`, all merged & closed on GitHub)**:
+  - **PR #17 (`docs/batch2-api-progress`)**: Documented Batch 2 endpoints and PR tracking.
+  - **PR #18 (`feat/notifications-summary-breakdown`)**: `GET /api/v1/notifications/summary` alert totals by category & severity.
+  - **PR #19 (`feat/admin-audit-summary`)**: `GET /api/v1/admin/audit-logs/summary` top actions, actors, and entity distribution.
+  - **PR #20 (`feat/reports-catalog-metadata`)**: `GET /api/v1/reports` report catalog & export URL discovery.
+  - **PR #21 (`feat/mrp-run-detail-endpoint`)**: `GET /api/v1/mrp/runs/{run_id}` single MRP run detail lookup.
+  - **PR #22 (`feat/finance-budget-alerts`)**: `GET /api/v1/finance/budgets/alerts` configurable budget threshold overrun alerts.
+  - **PR #23 (`feat/machines-sensor-anomalies`)**: `GET /api/v1/machines/sensors/anomalies` fleet-wide anomalous sensor telemetry feed.
+  - **PR #24 (`feat/production-scrap-analytics`)**: `GET /api/v1/production/analytics/scrap` scrap rate % and financial loss analytics.
+  - **PR #25 (`feat/inventory-warehouse-utilization`)**: `GET /api/v1/inventory/warehouses/summary` per-warehouse SKU, stock, and valuation summary.
+  - **PR #26 (`feat/security-password-policy`)**: Enforced enterprise password complexity policy (`validate_password_strength`) on registration and password changes.
+  - **PR #27 (`feat/frontend-quality-spc-panel`)**: Integrated SPC capability metrics and Pareto defect breakdown chart into `QualityPage.tsx`.

@@ -176,3 +176,40 @@ def identify_bottlenecks(db: Session) -> Dict[str, Any]:
         "active_workforce_count": employees,
         "department_count": departments,
     }
+
+
+def compute_plant_health_matrix(db: Session) -> Dict[str, Any]:
+    """Compute per-factory operational readiness score combining machine health, downtime, and order fulfillment."""
+    factories = db.query(Factory).order_by(Factory.id.asc()).all()
+    machines = db.query(Machine).all()
+    orders = db.query(ProductionOrder).all()
+    maint = db.query(MaintenanceRecord).all()
+
+    matrix = []
+    for f in factories:
+        f_machines = [m for m in machines if m.factory_id == f.id]
+        f_machine_ids = {m.id for m in f_machines}
+        f_orders = [o for o in orders if o.factory_id == f.id]
+        open_maint = sum(1 for r in maint if r.machine_id in f_machine_ids and r.status in ("scheduled", "in_progress"))
+
+        avg_health = round(sum(m.health_score for m in f_machines) / len(f_machines), 2) if f_machines else 100.0
+        running_ratio = (
+            round((sum(1 for m in f_machines if m.status == "running") / len(f_machines)) * 100.0, 1)
+            if f_machines
+            else 100.0
+        )
+        readiness_score = round(max(0.0, min(100.0, avg_health * 0.6 + running_ratio * 0.4 - open_maint * 2.5)), 2)
+        matrix.append(
+            {
+                "factory_id": f.id,
+                "code": f.code,
+                "name": f.name,
+                "machine_count": len(f_machines),
+                "avg_machine_health": avg_health,
+                "running_pct": running_ratio,
+                "open_maintenance_tickets": open_maint,
+                "active_orders": sum(1 for o in f_orders if o.status in ("planned", "scheduled", "in_progress")),
+                "readiness_score": readiness_score,
+            }
+        )
+    return {"factories": matrix}

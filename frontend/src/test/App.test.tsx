@@ -4,6 +4,7 @@ import App from "../App";
 import { DataTable, KpiCard, StatusBadge } from "../components/UI";
 import { AuthProvider } from "../context/AuthContext";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
+import { AdminPage } from "../pages/AdminPage";
 import { FinancePage } from "../pages/FinancePage";
 import { IntelligencePage } from "../pages/IntelligencePage";
 import { MrpPage } from "../pages/MrpPage";
@@ -314,5 +315,22 @@ describe("FactoryMind Frontend Components & Pages", () => {
       </AuthProvider>
     );
     await waitFor(() => expect(screen.getByText(/Department Productivity vs Target/i)).toBeInTheDocument());
+  });
+
+  it("renders AdminPage with plant registry and governance shell", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).includes("/organizations/factories")) {
+        return new Response(JSON.stringify([{ id: 1, code: "FAC-1", name: "Pune Plant", location: "Pune", country: "India", timezone: "UTC", daily_capacity_units: 5000, is_active: true }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <AdminPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Registered Manufacturing Plants/i)).toBeInTheDocument());
+    expect(screen.getByText("FAC-1")).toBeInTheDocument();
   });
 });

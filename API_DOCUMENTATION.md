@@ -9,16 +9,18 @@ All endpoints (except `/health`, `/api/v1/auth/login`, `/api/v1/auth/register`, 
 ## Endpoint Summary (`/api/v1`)
 
 - **Authentication (`/auth`)**: `POST /login`, `POST /register`, `POST /refresh`, `GET /me`, `POST /change-password`
-- **Administration (`/admin`)**: `GET/POST /users`, `PATCH /users/{id}`, `GET /roles`, `GET /permissions`, `PUT /roles/{id}/permissions`, `GET /audit-logs`, `GET /configs`, `PUT /configs/{key}`, `GET/POST /backups`, `POST /backups/{filename}/restore`, `GET /activity/summary`
-- **Dashboard (`/dashboard`)**: `GET /summary`, `GET /bottlenecks`
+- **Administration (`/admin`)**: `GET/POST /users`, `PATCH /users/{id}`, `GET /roles`, `GET /permissions`, `PUT /roles/{id}/permissions`, `GET /audit-logs`, `GET /configs`, `PUT /configs/{key}`, `GET/POST /backups`, `POST /backups/{filename}/restore`, `GET /activity/summary`, `GET /database/stats`
+- **Dashboard (`/dashboard`)**: `GET /summary`, `GET /bottlenecks`, `GET /health-matrix`
 - **Organizations (`/organizations`)**: `GET/POST /factories`, `PATCH /factories/{id}`, `GET/POST /departments`, `PATCH /departments/{id}`
 - **Production (`/production`)**: `GET/POST /products`, `PATCH /products/{id}`, `GET/POST /orders`, `PATCH/DELETE /orders/{id}`, `GET/POST /schedules`, `GET/POST /batches`, `GET /capacity`, `GET /orders/export/csv`, `POST /orders/import/csv`
 - **Machines (`/machines`)**: `GET/POST ""`, `GET/PATCH /{id}`, `GET /{id}/sensors`, `POST /sensors`, `GET /{id}/downtime`, `POST /downtime`, `GET /analytics/utilization`
 - **Maintenance (`/maintenance`)**: `GET/POST ""`, `PATCH /{id}`, `GET /recommendations`
-- **Inventory (`/inventory`)**: `GET/POST /warehouses`, `GET/POST /suppliers`, `GET/POST /materials`, `GET/POST /items`, `GET/POST /movements`, `GET/POST /purchase-orders`, `POST /purchase-orders/{id}/receive`, `GET /valuation`
-- **Quality (`/quality`)**: `GET/POST /inspections`, `GET/POST /defects`, `GET/POST /capa`, `PATCH /capa/{id}`, `GET /traceability/{batch_number}`, `GET /summary`
-- **Workforce (`/workforce`)**: `GET/POST /employees`, `PATCH /employees/{id}`, `GET/POST /shifts`, `GET/POST /attendance`, `GET /analytics`
+- **Inventory (`/inventory`)**: `GET/POST /warehouses`, `GET/POST /suppliers`, `GET /suppliers/scorecards`, `GET/POST /materials`, `GET/POST /items`, `GET/POST /movements`, `GET/POST /purchase-orders`, `POST /purchase-orders/{id}/receive`, `GET /valuation`
+- **Quality (`/quality`)**: `GET/POST /inspections`, `GET/POST /defects`, `GET/POST /capa`, `PATCH /capa/{id}`, `GET /traceability/{batch_number}`, `GET /summary`, `GET /spc`
+- **Workforce (`/workforce`)**: `GET/POST /employees`, `PATCH /employees/{id}`, `GET/POST /shifts`, `GET /shifts/coverage`, `GET/POST /attendance`, `GET /analytics`
 - **Customers (`/customers`)**: `GET/POST ""`, `GET/POST /orders`, `PATCH /orders/{id}`, `GET /reports/summary`
+- **BOM & MRP (`/mrp`)**: `GET/POST /boms`, `PATCH /boms/{id}`, `GET /boms/{id}/costing`, `GET/POST /runs`, `POST /recommendations/{id}/convert-po`
+- **Financial Management (`/finance`)**: `GET/POST /cost-centers`, `GET/POST /entries`, `GET/POST /budgets`, `GET /summary`, `GET /profitability`
 - **AI/ML (`/ml`)**: `GET /models`, `POST /train`, `POST /predict/machine-failure`, `POST /predict/demand`, `POST /predict/inventory`, `POST /predict/defect`, `POST /predict/efficiency`, `POST /predict/anomaly`, `GET /insights`
 - **Reports (`/reports`)**: `GET /{report_type}`, `GET /{report_type}/export/csv`, `GET /{report_type}/export/pdf`
 - **Notifications (`/notifications`)**: `GET ""`, `POST /evaluate`, `PATCH /{id}/read`, `POST /mark-all-read`, `GET/PUT /preferences`

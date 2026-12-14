@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Plus, ShoppingCart } from "lucide-react";
 import { apiRequest } from "../api/client";
-import { DataTable, ErrorBanner, KpiCard, LoadingState, Modal, StatusBadge } from "../components/UI";
+import { DataTable, ErrorBanner, HorizontalBarChart, KpiCard, LoadingState, Modal, StatusBadge } from "../components/UI";
 import { useAuth } from "../context/AuthContext";
 import type { Customer, CustomerOrder, Product } from "../types";
 
@@ -13,6 +13,7 @@ export const CustomersPage: React.FC = () => {
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [summary, setSummary] = useState<any>(null);
+  const [tierMetrics, setTierMetrics] = useState<{ tier: string; customer_count: number; order_count: number; revenue_usd: number }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showOrderModal, setShowOrderModal] = useState(false);
@@ -41,16 +42,18 @@ export const CustomersPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [c, o, p, s] = await Promise.all([
+      const [c, o, p, s, t] = await Promise.all([
         apiRequest<Customer[]>("/customers"),
         apiRequest<CustomerOrder[]>("/customers/orders"),
         apiRequest<Product[]>("/production/products"),
         apiRequest<any>("/customers/reports/summary"),
+        apiRequest<{ items: { tier: string; customer_count: number; order_count: number; revenue_usd: number }[] }>("/customers/reports/by-tier").catch(() => ({ items: [] })),
       ]);
       setCustomers(c);
       setOrders(o);
       setProducts(p);
       setSummary(s);
+      setTierMetrics(t.items || []);
       if (c.length) setOrderForm((f) => ({ ...f, customer_id: c[0].id }));
       if (p.length) setOrderForm((f) => ({ ...f, product_id: p[0].id }));
     } catch (err: any) {
@@ -120,6 +123,19 @@ export const CustomersPage: React.FC = () => {
         <KpiCard label="Order Book Value" value={`$${(summary?.total_revenue_usd || 0).toLocaleString()}`} accent="emerald" />
         <KpiCard label="On-Time Delivery" value={`${summary?.on_time_delivery_pct || 100}%`} accent="emerald" />
       </div>
+
+      {tierMetrics.length > 0 && (
+        <HorizontalBarChart
+          title="Revenue by Customer Tier ($ USD)"
+          data={tierMetrics.map((t) => ({
+            label: `${t.tier} (${t.customer_count} acct, ${t.order_count} ord)`,
+            value: Math.round(t.revenue_usd),
+            max: Math.max(...tierMetrics.map((x) => Math.round(x.revenue_usd)), 1),
+            suffix: " USD",
+            color: t.tier === "enterprise" ? "bg-indigo-600" : t.tier === "strategic" ? "bg-emerald-600" : "bg-blue-600",
+          }))}
+        />
+      )}
 
       <DataTable
         data={orders}

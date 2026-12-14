@@ -231,6 +231,23 @@ def list_mrp_runs(
     return [_serialize_mrp_run(r) for r in runs]
 
 
+@router.get("/runs/{run_id}", response_model=MRPRunOut)
+def get_mrp_run(run_id: int, db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Fetch a single MRP run with its full material recommendations."""
+    run = (
+        db.query(MRPRun)
+        .options(
+            joinedload(MRPRun.recommendations).joinedload(MRPRecommendation.raw_material),
+            joinedload(MRPRun.recommendations).joinedload(MRPRecommendation.recommended_supplier),
+        )
+        .filter(MRPRun.id == run_id)
+        .first()
+    )
+    if not run:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="MRP run not found")
+    return _serialize_mrp_run(run)
+
+
 @router.post("/runs", response_model=MRPRunOut, status_code=status.HTTP_201_CREATED)
 def trigger_mrp_run(
     payload: MRPRunRequest,

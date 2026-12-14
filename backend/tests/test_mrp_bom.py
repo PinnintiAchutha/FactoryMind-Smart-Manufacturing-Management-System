@@ -71,3 +71,8 @@ def test_bom_crud_costing_and_mrp_po_conversion(client, auth_headers):
     runs = client.get("/api/v1/mrp/runs", headers=headers)
     assert runs.status_code == 200
     assert len(runs.json()) >= 2
+
+    detail = client.get(f"/api/v1/mrp/runs/{run_body['id']}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["run_code"] == run_body["run_code"]
+    assert client.get("/api/v1/mrp/runs/999999", headers=headers).status_code == 404

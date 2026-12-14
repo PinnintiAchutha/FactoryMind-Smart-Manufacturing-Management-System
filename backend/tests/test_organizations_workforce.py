@@ -90,3 +90,8 @@ def test_workforce_employee_shift_attendance_and_analytics(client, auth_headers)
     analytics = client.get("/api/v1/workforce/analytics", headers=headers)
     assert analytics.status_code == 200
     assert analytics.json()["total_employees"] >= 1
+
+    cov = client.get("/api/v1/workforce/shifts/coverage", headers=headers)
+    assert cov.status_code == 200
+    assert cov.json()["total_assignments"] >= 1
+    assert "morning" in cov.json()["assignments_by_shift"]

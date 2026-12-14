@@ -108,3 +108,7 @@ def test_admin_user_and_config_management(client, auth_headers):
     cfg = client.put("/api/v1/admin/configs/oee.target_pct", headers=headers, json={"value": "87.5"})
     assert cfg.status_code == 200
     assert cfg.json()["value"] == "87.5"
+
+    asum = client.get("/api/v1/admin/audit-logs/summary", headers=headers)
+    assert asum.status_code == 200
+    assert asum.json()["total_events"] >= 1

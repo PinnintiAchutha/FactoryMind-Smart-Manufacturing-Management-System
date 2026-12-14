@@ -105,6 +105,7 @@ class StockMovement(Base):
     """Immutable ledger of inventory receipts, consumptions, and adjustments."""
 
     __tablename__ = "stock_movements"
+    __table_args__ = (Index("ix_stock_mov_item_date", "inventory_item_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     inventory_item_id: Mapped[int] = mapped_column(

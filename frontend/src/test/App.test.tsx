@@ -12,6 +12,7 @@ import { MachinesPage } from "../pages/MachinesPage";
 import { ProductionPage } from "../pages/ProductionPage";
 import { IntelligencePage } from "../pages/IntelligencePage";
 import { MrpPage } from "../pages/MrpPage";
+import { NotificationsPage } from "../pages/NotificationsPage";
 import { QualityPage } from "../pages/QualityPage";
 import { ReportsPage } from "../pages/ReportsPage";
 import { WorkforcePage } from "../pages/WorkforcePage";
@@ -438,5 +439,38 @@ describe("FactoryMind Frontend Components & Pages", () => {
     );
     await waitFor(() => expect(screen.getByText(/Revenue by Customer Tier/i)).toBeInTheDocument());
     expect(screen.getByText("OmniMech Industries")).toBeInTheDocument();
+  });
+
+  it("renders NotificationsPage with alert summary KPI cards", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/notifications/summary")) {
+        return new Response(
+          JSON.stringify({
+            total: 12,
+            unread: 4,
+            by_category: { low_stock: 5, machine_risk: 4, quality_failure: 3 },
+            by_severity: { critical: 2, warning: 6, info: 4 },
+          }),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/notifications/preferences")) {
+        return new Response(JSON.stringify({ low_stock_alerts: true, maintenance_alerts: true, quality_alerts: true, delay_alerts: true }), { status: 200 });
+      }
+      if (u.includes("/notifications")) {
+        return new Response(JSON.stringify([{ id: 1, title: "Low Aluminum Stock", message: "MAT-AL6061 below safety threshold", category: "low_stock", severity: "critical", is_read: false, created_at: new Date().toISOString() }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <NotificationsPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Total Alerts/i)).toBeInTheDocument());
+    expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByText(/Low Aluminum Stock/i)).toBeInTheDocument();
   });
 });

@@ -109,6 +109,9 @@ describe("FactoryMind Frontend Components & Pages", () => {
   it("renders IntelligencePage and runs a local ML prediction", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
       const u = String(url);
+      if (u.includes("/ml/models/machine_failure/features")) {
+        return new Response(JSON.stringify({ model_key: "machine_failure", features: [{ feature: "temperature_c", importance: 0.42 }] }), { status: 200 });
+      }
       if (u.includes("/ml/models")) {
         return new Response(
           JSON.stringify([

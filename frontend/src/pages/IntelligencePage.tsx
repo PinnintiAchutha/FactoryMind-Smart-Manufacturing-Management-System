@@ -14,6 +14,7 @@ export const IntelligencePage: React.FC = () => {
   const [selectedMachineId, setSelectedMachineId] = useState<string>("");
   const [insights, setInsights] = useState<any>(null);
   const [selectedModel, setSelectedModel] = useState<string>("machine_failure");
+  const [featureWeights, setFeatureWeights] = useState<{ feature: string; importance: number }[]>([]);
   const [predictionOutput, setPredictionOutput] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [retraining, setRetraining] = useState(false);
@@ -97,6 +98,13 @@ export const IntelligencePage: React.FC = () => {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (!selectedModel) return;
+    apiRequest<{ features: { feature: string; importance: number }[] }>(`/ml/models/${selectedModel}/features`)
+      .then((res) => setFeatureWeights(res.features || []))
+      .catch(() => setFeatureWeights([]));
+  }, [selectedModel]);
 
   const handleRetrain = async () => {
     setRetraining(true);
@@ -342,6 +350,18 @@ export const IntelligencePage: React.FC = () => {
               };
             })}
           />
+          {featureWeights.length > 0 && (
+            <HorizontalBarChart
+              title={`Feature Importance (${selectedModel})`}
+              data={featureWeights.map((fw) => ({
+                label: fw.feature,
+                value: Math.round(fw.importance * 1000) / 10,
+                max: 100,
+                suffix: "%",
+                color: "bg-sky-600",
+              }))}
+            />
+          )}
           <div className="card-surface p-5">
             <h3 className="text-sm font-semibold mb-3">Intelligent Operational Recommendations</h3>
             <div className="space-y-2.5 text-xs">

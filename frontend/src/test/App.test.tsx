@@ -5,6 +5,7 @@ import { DataTable, KpiCard, StatusBadge } from "../components/UI";
 import { AuthProvider } from "../context/AuthContext";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import { AdminPage } from "../pages/AdminPage";
+import { CustomersPage } from "../pages/CustomersPage";
 import { FinancePage } from "../pages/FinancePage";
 import { InventoryPage } from "../pages/InventoryPage";
 import { MachinesPage } from "../pages/MachinesPage";
@@ -410,5 +411,32 @@ describe("FactoryMind Frontend Components & Pages", () => {
     );
     await waitFor(() => expect(screen.getByText(/Scrap Cost Impact/i)).toBeInTheDocument());
     expect(screen.getByText("$1,560")).toBeInTheDocument();
+  });
+
+  it("renders CustomersPage with revenue by customer tier chart", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/customers/reports/summary")) {
+        return new Response(JSON.stringify({ total_customers: 4, total_orders: 9, total_revenue_usd: 82000, on_time_delivery_pct: 96.5 }), { status: 200 });
+      }
+      if (u.includes("/customers/reports/by-tier")) {
+        return new Response(JSON.stringify({ items: [{ tier: "enterprise", customer_count: 2, order_count: 5, revenue_usd: 58000 }, { tier: "standard", customer_count: 2, order_count: 4, revenue_usd: 24000 }] }), { status: 200 });
+      }
+      if (u.includes("/customers/orders")) {
+        return new Response(JSON.stringify([{ id: 1, order_number: "CO-101", customer_id: 1, product_id: 1, quantity: 20, total_amount: 12000, priority: "high", status: "confirmed", delivery_due_date: new Date().toISOString() }]), { status: 200 });
+      }
+      if (u.includes("/customers")) {
+        return new Response(JSON.stringify([{ id: 1, customer_code: "CUS-01", name: "OmniMech Industries", industry: "Automotive", contact_name: "A. Rao", email: "arao@omnimech.example", tier: "enterprise" }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <CustomersPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Revenue by Customer Tier/i)).toBeInTheDocument());
+    expect(screen.getByText("OmniMech Industries")).toBeInTheDocument();
   });
 });

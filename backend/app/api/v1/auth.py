@@ -144,6 +144,19 @@ def get_me(current_user: User = Depends(get_current_user)):
     return _serialize_user(current_user)
 
 
+@router.get("/permissions")
+def get_my_permissions(current_user: User = Depends(get_current_user)):
+    """Return effective role metadata and sorted permission codes for the active user."""
+    role_name = current_user.role.name if current_user.role else "employee"
+    return {
+        "username": current_user.username,
+        "role_name": role_name,
+        "role_display_name": current_user.role.display_name if current_user.role else "Employee",
+        "is_super_admin": role_name == "super_admin",
+        "permissions": get_user_permissions(current_user),
+    }
+
+
 @router.post("/change-password", response_model=StatusMessage)
 def change_password(
     payload: PasswordChangeRequest,

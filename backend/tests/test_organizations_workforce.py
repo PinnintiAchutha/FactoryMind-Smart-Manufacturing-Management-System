@@ -36,6 +36,11 @@ def test_factories_and_departments_crud(client, auth_headers):
     all_facs = client.get("/api/v1/organizations/factories", headers=headers).json()
     assert any(f["code"] == "FAC-BER-03" for f in all_facs)
 
+    summary = client.get(f"/api/v1/organizations/factories/{all_facs[0]['id']}/summary", headers=headers)
+    assert summary.status_code == 200
+    assert summary.json()["department_count"] >= 1
+    assert client.get("/api/v1/organizations/factories/999999/summary", headers=headers).status_code == 404
+
 
 def test_workforce_employee_shift_attendance_and_analytics(client, auth_headers):
     headers = auth_headers("prod_mgr")

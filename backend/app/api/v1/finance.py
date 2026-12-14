@@ -152,3 +152,27 @@ def get_order_profitability(
     _current_user: User = Depends(get_current_user),
 ):
     return {"items": compute_order_profitability(db, factory_id=factory_id)}
+
+
+@router.get("/budgets/alerts")
+def get_budget_threshold_alerts(
+    threshold_pct: float = Query(85.0, ge=10.0, le=100.0),
+    factory_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Identify budgets that exceeded allocation or crossed the utilization threshold percentage."""
+    summary = compute_financial_summary(db, factory_id=factory_id)
+    alerts = []
+    for row in summary["budget_variance"]:
+        allocated = row["allocated_usd"] or 1.0
+        utilization_pct = round((row["actual_usd"] / allocated) * 100.0, 2)
+        if utilization_pct >= threshold_pct or row["status"] == "over_budget":
+            alerts.append(
+                {
+                    **row,
+                    "utilization_pct": utilization_pct,
+                    "alert_level": "critical" if row["status"] == "over_budget" else "warning",
+                }
+            )
+    return {"threshold_pct": threshold_pct, "alert_count": len(alerts), "items": alerts}

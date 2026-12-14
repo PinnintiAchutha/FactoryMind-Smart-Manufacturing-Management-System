@@ -387,3 +387,36 @@ def get_inventory_valuation(db: Session = Depends(get_db), _current_user: User =
         "by_warehouse": by_warehouse,
         "by_category": by_category,
     }
+
+
+@router.get("/suppliers/scorecards")
+def get_supplier_scorecards(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Compute supplier procurement spend, order fulfillment, and reliability tier scorecards."""
+    suppliers = db.query(Supplier).order_by(Supplier.reliability_score.desc()).all()
+    pos = db.query(PurchaseOrder).all()
+    items = []
+    for sup in suppliers:
+        sup_pos = [p for p in pos if p.supplier_id == sup.id and p.status != "cancelled"]
+        received_pos = [p for p in sup_pos if p.status == "received"]
+        on_time = sum(
+            1
+            for p in received_pos
+            if p.received_at and p.received_at <= p.expected_delivery
+        )
+        total_spend = round(sum(p.total_amount for p in sup_pos), 2)
+        tier = "preferred" if sup.reliability_score >= 95.0 else ("approved" if sup.reliability_score >= 88.0 else "watch")
+        items.append(
+            {
+                "supplier_id": sup.id,
+                "code": sup.code,
+                "name": sup.name,
+                "lead_time_days": sup.lead_time_days,
+                "reliability_score": sup.reliability_score,
+                "tier": tier,
+                "total_orders": len(sup_pos),
+                "received_orders": len(received_pos),
+                "on_time_orders": on_time,
+                "total_spend_usd": total_spend,
+            }
+        )
+    return {"items": items}

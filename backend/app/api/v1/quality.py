@@ -241,3 +241,57 @@ def quality_summary(db: Session = Depends(get_db), _current_user: User = Depends
         "avg_quality_score": round(sum(i.quality_score for i in inspections) / len(inspections), 2) if inspections else 100.0,
         "defects_by_type": by_type,
     }
+
+
+@router.get("/spc")
+def quality_spc_analytics(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Compute Statistical Process Control (SPC) limits and Pareto defect rankings."""
+    import math
+
+    inspections = db.query(QualityInspection).order_by(QualityInspection.inspected_at.asc()).all()
+    scores = [float(i.quality_score) for i in inspections]
+    n = len(scores)
+    mean_score = sum(scores) / n if n else 100.0
+    variance = sum((s - mean_score) ** 2 for s in scores) / max(n - 1, 1) if n > 1 else 0.0
+    std_dev = math.sqrt(variance)
+    ucl = min(100.0, round(mean_score + 3.0 * std_dev, 2))
+    lcl = max(0.0, round(mean_score - 3.0 * std_dev, 2))
+
+    # Lower spec limit of 85% quality score for capability index Cpl
+    cpk_estimate = round((mean_score - 85.0) / (3.0 * std_dev), 3) if std_dev > 0 else 2.0
+    series = [
+        {
+            "inspection_code": ins.inspection_code,
+            "quality_score": ins.quality_score,
+            "result": ins.result,
+            "in_control": lcl <= ins.quality_score <= ucl,
+            "inspected_at": ins.inspected_at.isoformat(),
+        }
+        for ins in inspections
+    ]
+
+    defects = db.query(DefectRecord).all()
+    pareto_map: dict[str, int] = {}
+    for d in defects:
+        pareto_map[d.defect_type] = pareto_map.get(d.defect_type, 0) + d.quantity
+    total_defects = sum(pareto_map.values()) or 1
+    pareto = [
+        {
+            "defect_type": k,
+            "quantity": v,
+            "share_pct": round((v / total_defects) * 100.0, 2),
+        }
+        for k, v in sorted(pareto_map.items(), key=lambda kv: -kv[1])
+    ]
+
+    return {
+        "sample_count": n,
+        "mean_score_pct": round(mean_score, 2),
+        "std_dev": round(std_dev, 3),
+        "ucl_pct": ucl,
+        "lcl_pct": lcl,
+        "cpk_estimate": cpk_estimate,
+        "out_of_control_count": sum(1 for pt in series if not pt["in_control"]),
+        "control_series": series,
+        "pareto_defects": pareto,
+    }

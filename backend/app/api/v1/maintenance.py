@@ -125,3 +125,23 @@ def maintenance_recommendations(
                 }
             )
     return {"items": sorted(recommendations, key=lambda r: r["health_score"])}
+
+
+@router.get("/analytics/costs")
+def maintenance_cost_analytics(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Aggregate maintenance spend, ticket volume, and downtime hours by maintenance category."""
+    records = db.query(MaintenanceRecord).all()
+    by_type = {}
+    for mtype in ("preventive", "predictive", "corrective", "emergency"):
+        matching = [r for r in records if r.maintenance_type == mtype]
+        by_type[mtype] = {
+            "count": len(matching),
+            "total_cost_usd": round(sum(r.cost for r in matching), 2),
+            "total_downtime_hours": round(sum(r.downtime_hours for r in matching), 2),
+        }
+    return {
+        "total_tickets": len(records),
+        "total_cost_usd": round(sum(r.cost for r in records), 2),
+        "open_tickets": sum(1 for r in records if r.status in ("scheduled", "in_progress")),
+        "by_type": by_type,
+    }

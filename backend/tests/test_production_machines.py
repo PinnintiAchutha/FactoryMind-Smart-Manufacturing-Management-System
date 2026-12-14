@@ -64,6 +64,12 @@ def test_production_order_schedule_batch_and_capacity(client, auth_headers):
     assert csv_exp.status_code == 200
     assert "Order Number" in csv_exp.text
 
+    timeline = client.get(f"/api/v1/production/orders/{oid}/timeline", headers=headers)
+    assert timeline.status_code == 200
+    assert timeline.json()["attainment_pct"] == 100.0
+    assert len(timeline.json()["schedules"]) == 1
+    assert len(timeline.json()["batches"]) == 1
+
 
 def test_machine_telemetry_downtime_and_maintenance_cycle(client, auth_headers):
     headers = auth_headers("maint_eng")

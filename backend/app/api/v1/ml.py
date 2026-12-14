@@ -19,7 +19,7 @@ from app.schemas.customers import (
     MLModelRecordOut,
     MachineFailurePredictRequest,
 )
-from app.ml.registry import predict_with_model, train_all_models
+from app.ml.registry import get_model_feature_importance, predict_with_model, train_all_models
 from app.services.analytics_service import identify_bottlenecks
 from app.services.audit_service import log_audit
 
@@ -135,3 +135,16 @@ def get_operational_insights(db: Session = Depends(get_db), _current_user: User 
         "high_risk_machine_count": len(high_risk),
         "recommendations": recommendations,
     }
+
+
+@router.get("/models/{model_key}/features")
+def get_model_features(
+    model_key: str,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return feature importance breakdown and validated test metrics for a trained model."""
+    rec = db.query(MLModelRecord).filter(MLModelRecord.model_key == model_key).first()
+    if not rec:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown ML model '{model_key}'")
+    return get_model_feature_importance(model_key, db)

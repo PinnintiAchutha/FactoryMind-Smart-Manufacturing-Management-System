@@ -299,3 +299,24 @@ def activity_summary(
         "active_users": active_users,
         "recent_events": [AuditLogOut.model_validate(e) for e in recent_events],
     }
+
+
+@router.get("/database/stats")
+def database_table_stats(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(require_permissions("admin:read")),
+):
+    """Return live row counts across all ORM tables and active database dialect metadata."""
+    from sqlalchemy import func, select
+    from app.core.database import Base
+
+    table_counts = {}
+    for table_name, table in sorted(Base.metadata.tables.items()):
+        count = db.execute(select(func.count()).select_from(table)).scalar_one()
+        table_counts[table_name] = int(count)
+    return {
+        "dialect": db.bind.dialect.name if db.bind else "unknown",
+        "table_count": len(table_counts),
+        "total_rows": sum(table_counts.values()),
+        "tables": table_counts,
+    }

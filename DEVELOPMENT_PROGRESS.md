@@ -17,3 +17,10 @@
 - **Verification & Hardening**: Fixed composite primary-key handling during JSON backup restoration (`role_permissions`), aligned CSV import response keys, expanded backend enterprise workflow & edge-case tests, and expanded frontend component/page Vitest tests.
 - **Milestone 1 — BOM & MRP Planning Engine (`feat/bom-mrp-engine`, PR #1 merged)**: Added `BillOfMaterials`, `BOMItem`, `MRPRun`, and `MRPRecommendation` models, gross-to-net MRP explosion & unit costing service, `/api/v1/mrp/*` REST endpoints with PO conversion, seeded product BOMs, dedicated `MrpPage` React UI, and backend/frontend tests.
 - **Milestone 2 — Financial Management & Cost Accounting (`feat/financial-costing-management`)**: Added `CostCenter`, `ManufacturingCostEntry`, and `ProductionBudget` models, financial summary & order profitability service, `/api/v1/finance/*` REST APIs, seeded cost centers/budgets/ledger entries, `FinancePage` UI, and automated tests.
+- **Milestone 3 — Incremental PR Workflow on `FactoryMind-Smart-Manufacturing-Management-System`**:
+  - **PR #1 (`feat/spc-quality-analytics`)**: Added `GET /api/v1/quality/spc` (3-sigma control limits, Cpk capability estimate, Pareto defect rankings) + `test_quality_spc.py`.
+  - **PR #2 (`feat/database-indexes-stats`)**: Added composite indexes on `stock_movements` & `maintenance_records` and `GET /api/v1/admin/database/stats` + `test_database_stats.py`.
+  - **PR #3 (`feat/supplier-scorecard-analytics`)**: Added `GET /api/v1/inventory/suppliers/scorecards` + test coverage.
+  - **PR #4 (`feat/workforce-shift-coverage`)**: Added `GET /api/v1/workforce/shifts/coverage` + test coverage.
+  - **PR #5 (`feat/plant-health-matrix`)**: Added `compute_plant_health_matrix()` and `GET /api/v1/dashboard/health-matrix` + test coverage.
+  - **PR #6 (`docs/api-and-progress-sync`)**: Synced `API_DOCUMENTATION.md` and `DEVELOPMENT_PROGRESS.md` with verified endpoints and PR history.

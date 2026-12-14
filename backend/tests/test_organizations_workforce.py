@@ -100,3 +100,8 @@ def test_workforce_employee_shift_attendance_and_analytics(client, auth_headers)
     assert cov.status_code == 200
     assert cov.json()["total_assignments"] >= 1
     assert "morning" in cov.json()["assignments_by_shift"]
+
+    dept_perf = client.get("/api/v1/workforce/analytics/departments", headers=headers)
+    assert dept_perf.status_code == 200
+    assert len(dept_perf.json()["items"]) >= 1
+    assert "avg_productivity_score" in dept_perf.json()["items"][0]

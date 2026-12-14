@@ -185,3 +185,34 @@ def shift_coverage_summary(db: Session = Depends(get_db), _current_user: User = 
         "unique_operators_by_shift": {k: len(v) for k, v in unique_employees.items()},
         "assignments_by_line": by_line,
     }
+
+
+@router.get("/analytics/departments")
+def department_productivity_analytics(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Compute per-department headcount, productivity average, and units produced vs target efficiency."""
+    departments = db.query(Department).order_by(Department.id.asc()).all()
+    employees = db.query(Employee).all()
+    attendance = db.query(AttendanceRecord).all()
+
+    units_by_emp: dict[int, int] = {}
+    for a in attendance:
+        units_by_emp[a.employee_id] = units_by_emp.get(a.employee_id, 0) + a.units_produced
+
+    items = []
+    for dept in departments:
+        d_emps = [e for e in employees if e.department_id == dept.id]
+        avg_prod = round(sum(e.productivity_score for e in d_emps) / len(d_emps), 2) if d_emps else 0.0
+        total_units = sum(units_by_emp.get(e.id, 0) for e in d_emps)
+        items.append(
+            {
+                "department_id": dept.id,
+                "code": dept.code,
+                "name": dept.name,
+                "headcount": len(d_emps),
+                "avg_productivity_score": avg_prod,
+                "target_efficiency_pct": dept.target_efficiency_pct,
+                "total_units_produced": total_units,
+                "meets_target": avg_prod >= dept.target_efficiency_pct if d_emps else True,
+            }
+        )
+    return {"items": items}

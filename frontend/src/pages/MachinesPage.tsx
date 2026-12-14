@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Activity, AlertOctagon, Plus, Wrench } from "lucide-react";
 import { apiRequest } from "../api/client";
-import { DataTable, ErrorBanner, HorizontalBarChart, LoadingState, Modal, StatusBadge } from "../components/UI";
+import { DataTable, ErrorBanner, HorizontalBarChart, KpiCard, LoadingState, Modal, StatusBadge } from "../components/UI";
 import { useAuth } from "../context/AuthContext";
 import type { Department, Factory, Machine, MaintenanceRecord, SensorReading } from "../types";
 
@@ -13,6 +13,8 @@ export const MachinesPage: React.FC = () => {
   const [machines, setMachines] = useState<Machine[]>([]);
   const [maintenance, setMaintenance] = useState<MaintenanceRecord[]>([]);
   const [recommendations, setRecommendations] = useState<any[]>([]);
+  const [fleetAnomalies, setFleetAnomalies] = useState<SensorReading[]>([]);
+  const [maintCosts, setMaintCosts] = useState<any>(null);
   const [factories, setFactories] = useState<Factory[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [selectedMachine, setSelectedMachine] = useState<Machine | null>(null);
@@ -68,18 +70,22 @@ export const MachinesPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [mRes, mrRes, recRes, fRes, dRes] = await Promise.all([
+      const [mRes, mrRes, recRes, fRes, dRes, anomRes, costRes] = await Promise.all([
         apiRequest<Machine[]>("/machines"),
         apiRequest<MaintenanceRecord[]>("/maintenance"),
         apiRequest<{ items: any[] }>("/maintenance/recommendations"),
         apiRequest<Factory[]>("/organizations/factories"),
         apiRequest<Department[]>("/organizations/departments"),
+        apiRequest<SensorReading[]>("/machines/sensors/anomalies?limit=12"),
+        apiRequest<any>("/maintenance/analytics/costs"),
       ]);
       setMachines(mRes);
       setMaintenance(mrRes);
       setRecommendations(recRes.items);
       setFactories(fRes);
       setDepartments(dRes);
+      setFleetAnomalies(anomRes);
+      setMaintCosts(costRes);
       if (mRes.length) {
         setSensorForm((s) => ({ ...s, machine_id: mRes[0].id }));
         setMaintForm((m) => ({ ...m, machine_id: mRes[0].id }));
@@ -190,6 +196,15 @@ export const MachinesPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {maintCosts && (
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <KpiCard label="Registered Machines" value={machines.length} accent="blue" />
+          <KpiCard label="Open Maintenance" value={maintCosts.open_tickets} sublabel={`${maintCosts.total_tickets} total tickets`} accent="amber" />
+          <KpiCard label="Maintenance Spend" value={`$${maintCosts.total_cost_usd.toLocaleString()}`} accent="blue" />
+          <KpiCard label="Sensor Anomalies" value={fleetAnomalies.length} accent={fleetAnomalies.length > 0 ? "rose" : "emerald"} />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <HorizontalBarChart

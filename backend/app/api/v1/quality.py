@@ -295,3 +295,26 @@ def quality_spc_analytics(db: Session = Depends(get_db), _current_user: User = D
         "control_series": series,
         "pareto_defects": pareto,
     }
+
+
+@router.get("/defects/root-causes")
+def defect_root_cause_breakdown(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Summarize defect quantities by severity, disposition, and open CAPA action status."""
+    defects = db.query(DefectRecord).all()
+    capas = db.query(CorrectiveAction).all()
+    by_severity: dict[str, int] = {}
+    by_disposition: dict[str, int] = {}
+    for d in defects:
+        by_severity[d.severity] = by_severity.get(d.severity, 0) + d.quantity
+        by_disposition[d.disposition] = by_disposition.get(d.disposition, 0) + d.quantity
+
+    open_capas = sum(1 for c in capas if c.status in ("open", "in_progress"))
+    closed_capas = sum(1 for c in capas if c.status in ("verified", "closed"))
+    return {
+        "total_defect_records": len(defects),
+        "total_defective_units": sum(d.quantity for d in defects),
+        "by_severity": by_severity,
+        "by_disposition": by_disposition,
+        "open_capa_count": open_capas,
+        "closed_capa_count": closed_capas,
+    }

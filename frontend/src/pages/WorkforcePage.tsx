@@ -13,6 +13,7 @@ export const WorkforcePage: React.FC = () => {
   const [shifts, setShifts] = useState<ShiftSchedule[]>([]);
   const [attendance, setAttendance] = useState<any[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [deptPerf, setDeptPerf] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,18 +54,20 @@ export const WorkforcePage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [e, s, d, a, att] = await Promise.all([
+      const [e, s, d, a, att, dp] = await Promise.all([
         apiRequest<Employee[]>("/workforce/employees"),
         apiRequest<ShiftSchedule[]>("/workforce/shifts"),
         apiRequest<Department[]>("/organizations/departments"),
         apiRequest<any>("/workforce/analytics"),
         apiRequest<any[]>("/workforce/attendance"),
+        apiRequest<{ items: any[] }>("/workforce/analytics/departments"),
       ]);
       setEmployees(e);
       setShifts(s);
       setDepartments(d);
       setAnalytics(a);
       setAttendance(att);
+      setDeptPerf(dp.items || []);
       if (d.length) setEmpForm((f) => ({ ...f, department_id: d[0].id }));
       if (e.length) {
         setShiftForm((sf) => ({ ...sf, employee_id: e[0].id }));
@@ -159,16 +162,30 @@ export const WorkforcePage: React.FC = () => {
       />
 
       {analytics?.skill_distribution && Object.keys(analytics.skill_distribution).length > 0 && (
-        <HorizontalBarChart
-          title="Workforce Skill Coverage"
-          data={Object.entries(analytics.skill_distribution).map(([skill, count]: any) => ({
-            label: skill,
-            value: Number(count),
-            max: Math.max(employees.length, 1),
-            suffix: " ops",
-            color: "bg-sky-600",
-          }))}
-        />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <HorizontalBarChart
+            title="Workforce Skill Coverage"
+            data={Object.entries(analytics.skill_distribution).map(([skill, count]: any) => ({
+              label: skill,
+              value: Number(count),
+              max: Math.max(employees.length, 1),
+              suffix: " ops",
+              color: "bg-sky-600",
+            }))}
+          />
+          {deptPerf.length > 0 && (
+            <HorizontalBarChart
+              title="Department Productivity vs Target (%)"
+              data={deptPerf.map((dp) => ({
+                label: `${dp.code} — ${dp.name} (${dp.headcount} ops)`,
+                value: dp.avg_productivity_score,
+                max: 100,
+                suffix: `% (tgt ${dp.target_efficiency_pct}%)`,
+                color: dp.meets_target ? "bg-emerald-600" : "bg-amber-500",
+              }))}
+            />
+          )}
+        </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

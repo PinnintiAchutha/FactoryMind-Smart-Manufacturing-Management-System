@@ -128,3 +128,9 @@ def test_all_six_prediction_endpoints_and_retrain(client, auth_headers):
     retrain = client.post("/api/v1/ml/train", headers=headers)
     assert retrain.status_code == 200
     assert len(retrain.json()) == 6
+
+    feat = client.get("/api/v1/ml/models/machine_failure/features", headers=headers)
+    assert feat.status_code == 200
+    assert feat.json()["has_native_importance"] is True
+    assert len(feat.json()["features"]) == 7
+    assert client.get("/api/v1/ml/models/unknown_model/features", headers=headers).status_code == 404

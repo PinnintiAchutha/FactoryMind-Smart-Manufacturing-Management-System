@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ClipboardCheck, Plus, Search } from "lucide-react";
 import { apiRequest } from "../api/client";
-import { DataTable, ErrorBanner, KpiCard, LoadingState, Modal, StatusBadge } from "../components/UI";
+import { DataTable, ErrorBanner, HorizontalBarChart, KpiCard, LoadingState, Modal, StatusBadge } from "../components/UI";
 import { useAuth } from "../context/AuthContext";
 import type { CorrectiveAction, DefectRecord, ProductionBatch, QualityInspection } from "../types";
 
@@ -14,6 +14,7 @@ export const QualityPage: React.FC = () => {
   const [capas, setCapas] = useState<CorrectiveAction[]>([]);
   const [batches, setBatches] = useState<ProductionBatch[]>([]);
   const [summary, setSummary] = useState<any>(null);
+  const [spc, setSpc] = useState<any>(null);
   const [traceQuery, setTraceQuery] = useState("BAT-2612-A1");
   const [traceResult, setTraceResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -51,18 +52,20 @@ export const QualityPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [ins, def, cap, bat, sum] = await Promise.all([
+      const [ins, def, cap, bat, sum, spcRes] = await Promise.all([
         apiRequest<QualityInspection[]>("/quality/inspections"),
         apiRequest<DefectRecord[]>("/quality/defects"),
         apiRequest<CorrectiveAction[]>("/quality/capa"),
         apiRequest<ProductionBatch[]>("/production/batches"),
         apiRequest<any>("/quality/summary"),
+        apiRequest<any>("/quality/spc"),
       ]);
       setInspections(ins);
       setDefects(def);
       setCapas(cap);
       setBatches(bat);
       setSummary(sum);
+      setSpc(spcRes);
       if (bat.length) setForm((f) => ({ ...f, batch_id: bat[0].id }));
       if (ins.length) setDefectForm((d) => ({ ...d, inspection_id: ins[0].id }));
       if (def.length) setCapaForm((c) => ({ ...c, defect_id: def[0].id }));
@@ -152,6 +155,44 @@ export const QualityPage: React.FC = () => {
         <KpiCard label="Avg Quality Score" value={`${summary?.avg_quality_score || 100}%`} accent="blue" />
         <KpiCard label="Rejected Units" value={summary?.total_rejected_units || 0} accent="rose" />
       </div>
+
+      {spc && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="card-surface p-5">
+            <h3 className="text-sm font-semibold mb-3">Statistical Process Control (SPC) Capability</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+                <p className="text-slate-500">Mean Score</p>
+                <p className="text-base font-bold">{spc.mean_score_pct}%</p>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+                <p className="text-slate-500">Control Limits</p>
+                <p className="text-base font-bold">{spc.lcl_pct}% – {spc.ucl_pct}%</p>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+                <p className="text-slate-500">Cpk Estimate</p>
+                <p className="text-base font-bold">{spc.cpk_estimate}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+                <p className="text-slate-500">Out of Control</p>
+                <p className="text-base font-bold text-rose-600">{spc.out_of_control_count}</p>
+              </div>
+            </div>
+          </div>
+          {spc.pareto_defects?.length > 0 && (
+            <HorizontalBarChart
+              title="Pareto Defect Breakdown (%)"
+              data={spc.pareto_defects.map((p: any) => ({
+                label: p.defect_type,
+                value: p.share_pct,
+                max: 100,
+                suffix: `% (${p.quantity})`,
+                color: "bg-rose-600",
+              }))}
+            />
+          )}
+        </div>
+      )}
 
       {/* Batch Traceability */}
       <div className="card-surface p-5">

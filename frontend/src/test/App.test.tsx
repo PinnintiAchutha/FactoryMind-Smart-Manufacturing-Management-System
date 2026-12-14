@@ -7,6 +7,7 @@ import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import { FinancePage } from "../pages/FinancePage";
 import { IntelligencePage } from "../pages/IntelligencePage";
 import { MrpPage } from "../pages/MrpPage";
+import { QualityPage } from "../pages/QualityPage";
 import { ReportsPage } from "../pages/ReportsPage";
 
 const ThemeProbe = () => {
@@ -260,5 +261,37 @@ describe("FactoryMind Frontend Components & Pages", () => {
     );
     await waitFor(() => expect(screen.getByText(/Financial Management & Cost Accounting/i)).toBeInTheDocument());
     expect(screen.getByText(/PO-2026-001/i)).toBeInTheDocument();
+  });
+
+  it("renders QualityPage with SPC capability and Pareto chart", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/quality/summary")) {
+        return new Response(JSON.stringify({ total_inspections: 2, overall_pass_rate_pct: 94.5, avg_quality_score: 90.0, total_rejected_units: 11 }), { status: 200 });
+      }
+      if (u.includes("/quality/spc")) {
+        return new Response(
+          JSON.stringify({
+            sample_count: 2,
+            mean_score_pct: 90.0,
+            ucl_pct: 100.0,
+            lcl_pct: 66.0,
+            cpk_estimate: 0.417,
+            out_of_control_count: 0,
+            pareto_defects: [{ defect_type: "dimensional", quantity: 9, share_pct: 100 }],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <QualityPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Statistical Process Control \(SPC\) Capability/i)).toBeInTheDocument());
+    expect(screen.getByText(/Pareto Defect Breakdown/i)).toBeInTheDocument();
   });
 });

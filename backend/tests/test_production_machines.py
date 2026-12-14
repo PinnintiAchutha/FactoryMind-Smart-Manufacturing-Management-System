@@ -154,3 +154,8 @@ def test_machine_telemetry_downtime_and_maintenance_cycle(client, auth_headers):
     assert mcosts.status_code == 200
     assert mcosts.json()["total_tickets"] >= 1
     assert "predictive" in mcosts.json()["by_type"]
+
+    anomalies = client.get("/api/v1/machines/sensors/anomalies", headers=headers)
+    assert anomalies.status_code == 200
+    assert len(anomalies.json()) >= 1
+    assert all(r["anomaly_flag"] is True for r in anomalies.json())

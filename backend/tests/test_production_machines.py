@@ -149,3 +149,8 @@ def test_machine_telemetry_downtime_and_maintenance_cycle(client, auth_headers):
     items = ranking.json()["items"]
     assert len(items) >= 2
     assert items[0]["health_score"] <= items[-1]["health_score"]
+
+    mcosts = client.get("/api/v1/maintenance/analytics/costs", headers=headers)
+    assert mcosts.status_code == 200
+    assert mcosts.json()["total_tickets"] >= 1
+    assert "predictive" in mcosts.json()["by_type"]

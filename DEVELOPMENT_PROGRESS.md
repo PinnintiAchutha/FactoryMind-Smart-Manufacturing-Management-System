@@ -24,3 +24,14 @@
   - **PR #4 (`feat/workforce-shift-coverage`)**: Added `GET /api/v1/workforce/shifts/coverage` + test coverage.
   - **PR #5 (`feat/plant-health-matrix`)**: Added `compute_plant_health_matrix()` and `GET /api/v1/dashboard/health-matrix` + test coverage.
   - **PR #6 (`docs/api-and-progress-sync`)**: Synced `API_DOCUMENTATION.md` and `DEVELOPMENT_PROGRESS.md` with verified endpoints and PR history.
+- **Milestone 4 — Batch 2 Feature PRs (`PR #7` – `PR #16`, all merged & closed on GitHub)**:
+  - **PR #7 (`feat/auth-role-permission-audit`)**: `GET /api/v1/auth/permissions` effective role & permission audit endpoint.
+  - **PR #8 (`feat/organizations-factory-summary`)**: `GET /api/v1/organizations/factories/{factory_id}/summary` plant operational overview.
+  - **PR #9 (`feat/production-order-progress-timeline`)**: `GET /api/v1/production/orders/{order_id}/timeline` order attainment & batch/schedule timeline.
+  - **PR #10 (`feat/machines-health-ranking`)**: `GET /api/v1/machines/analytics/health-ranking` equipment health leaderboard & anomaly count.
+  - **PR #11 (`feat/maintenance-cost-analytics`)**: `GET /api/v1/maintenance/analytics/costs` maintenance cost & downtime breakdown by category.
+  - **PR #12 (`feat/inventory-low-stock-forecast`)**: `GET /api/v1/inventory/alerts/low-stock` prioritized low-stock replenishment alerts.
+  - **PR #13 (`feat/quality-defect-root-causes`)**: `GET /api/v1/quality/defects/root-causes` severity, disposition & CAPA coverage breakdown.
+  - **PR #14 (`feat/workforce-department-productivity`)**: `GET /api/v1/workforce/analytics/departments` department headcount, output & target efficiency check.
+  - **PR #15 (`feat/customers-tier-revenue`)**: `GET /api/v1/customers/reports/by-tier` customer order volume & revenue by tier.
+  - **PR #16 (`feat/ml-feature-importance`)**: `GET /api/v1/ml/models/{model_key}/features` Scikit-learn feature importance & validated metrics explainability.

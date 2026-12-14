@@ -143,3 +143,9 @@ def test_machine_telemetry_downtime_and_maintenance_cycle(client, auth_headers):
     m_after = client.get(f"/api/v1/machines/{mid}", headers=headers).json()
     assert m_after["status"] == "running"
     assert m_after["failure_risk_level"] == "low"
+
+    ranking = client.get("/api/v1/machines/analytics/health-ranking", headers=headers)
+    assert ranking.status_code == 200
+    items = ranking.json()["items"]
+    assert len(items) >= 2
+    assert items[0]["health_score"] <= items[-1]["health_score"]

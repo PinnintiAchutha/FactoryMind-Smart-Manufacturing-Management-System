@@ -236,3 +236,27 @@ def machine_utilization_analytics(
             }
         )
     return {"items": items}
+
+
+@router.get("/analytics/health-ranking")
+def machine_health_ranking(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Rank machines from lowest to highest health score with anomaly and downtime counts."""
+    machines = db.query(Machine).order_by(Machine.health_score.asc()).all()
+    ranked = []
+    for idx, m in enumerate(machines, start=1):
+        anomalies = sum(1 for s in m.sensor_readings if s.anomaly_flag)
+        dt_mins = round(sum(d.duration_minutes for d in m.downtime_records), 1)
+        ranked.append(
+            {
+                "priority_rank": idx,
+                "machine_id": m.id,
+                "machine_code": m.machine_code,
+                "name": m.name,
+                "status": m.status,
+                "health_score": m.health_score,
+                "failure_risk_level": m.failure_risk_level,
+                "anomaly_count": anomalies,
+                "total_downtime_minutes": dt_mins,
+            }
+        )
+    return {"items": ranked}

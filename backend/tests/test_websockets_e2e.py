@@ -18,6 +18,11 @@ def test_health_and_dashboard_endpoints(client, auth_headers):
     btl = client.get("/api/v1/dashboard/bottlenecks", headers=headers)
     assert btl.status_code == 200
 
+    matrix = client.get("/api/v1/dashboard/health-matrix", headers=headers)
+    assert matrix.status_code == 200
+    assert len(matrix.json()["factories"]) >= 2
+    assert "readiness_score" in matrix.json()["factories"][0]
+
 
 def test_websocket_dashboard_stream(client):
     with client.websocket_connect("/api/v1/ws/dashboard") as ws:

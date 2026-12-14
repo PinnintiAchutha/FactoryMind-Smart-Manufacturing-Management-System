@@ -70,6 +70,11 @@ def test_production_order_schedule_batch_and_capacity(client, auth_headers):
     assert len(timeline.json()["schedules"]) == 1
     assert len(timeline.json()["batches"]) == 1
 
+    scrap = client.get("/api/v1/production/analytics/scrap", headers=headers)
+    assert scrap.status_code == 200
+    assert scrap.json()["total_scrap_units"] >= 3
+    assert scrap.json()["total_scrap_cost_usd"] >= 0
+
 
 def test_machine_telemetry_downtime_and_maintenance_cycle(client, auth_headers):
     headers = auth_headers("maint_eng")

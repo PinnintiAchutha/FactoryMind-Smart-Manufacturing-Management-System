@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Bell, CheckCheck, RefreshCw } from "lucide-react";
 import { apiRequest } from "../api/client";
-import { EmptyState, ErrorBanner, LoadingState, StatusBadge } from "../components/UI";
+import { EmptyState, ErrorBanner, KpiCard, LoadingState, StatusBadge } from "../components/UI";
 import type { NotificationItem } from "../types";
 
 export const NotificationsPage: React.FC = () => {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [prefs, setPrefs] = useState<any>(null);
+  const [summary, setSummary] = useState<{ total: number; unread: number; by_category: Record<string, number>; by_severity: Record<string, number> } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -14,12 +15,14 @@ export const NotificationsPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [n, p] = await Promise.all([
+      const [n, p, s] = await Promise.all([
         apiRequest<NotificationItem[]>("/notifications"),
         apiRequest<any>("/notifications/preferences"),
+        apiRequest<{ total: number; unread: number; by_category: Record<string, number>; by_severity: Record<string, number> }>("/notifications/summary").catch(() => null),
       ]);
       setItems(n);
       setPrefs(p);
+      setSummary(s);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -77,6 +80,15 @@ export const NotificationsPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {summary && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard label="Total Alerts" value={summary.total} accent="blue" />
+          <KpiCard label="Unread" value={summary.unread} accent={summary.unread > 0 ? "amber" : "emerald"} />
+          <KpiCard label="Critical" value={summary.by_severity?.critical || 0} accent={(summary.by_severity?.critical || 0) > 0 ? "rose" : "emerald"} />
+          <KpiCard label="Categories" value={Object.keys(summary.by_category || {}).length} accent="blue" />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-3">

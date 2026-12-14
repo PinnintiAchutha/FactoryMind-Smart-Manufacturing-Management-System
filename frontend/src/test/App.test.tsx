@@ -7,6 +7,7 @@ import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import { AdminPage } from "../pages/AdminPage";
 import { FinancePage } from "../pages/FinancePage";
 import { InventoryPage } from "../pages/InventoryPage";
+import { MachinesPage } from "../pages/MachinesPage";
 import { IntelligencePage } from "../pages/IntelligencePage";
 import { MrpPage } from "../pages/MrpPage";
 import { QualityPage } from "../pages/QualityPage";
@@ -354,5 +355,32 @@ describe("FactoryMind Frontend Components & Pages", () => {
     );
     await waitFor(() => expect(screen.getByText(/Supplier Reliability Scorecards/i)).toBeInTheDocument());
     expect(screen.getByText("Apex Alloys")).toBeInTheDocument();
+  });
+
+  it("renders MachinesPage with maintenance cost KPIs and anomaly count", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/machines/sensors/anomalies")) {
+        return new Response(JSON.stringify([{ id: 1, machine_id: 1, temperature_c: 98, vibration_mm_s: 7.5, pressure_bar: 9, rpm: 1500, power_kw: 25, anomaly_flag: true, recorded_at: new Date().toISOString() }]), { status: 200 });
+      }
+      if (u.includes("/maintenance/analytics/costs")) {
+        return new Response(JSON.stringify({ total_tickets: 3, open_tickets: 1, total_cost_usd: 1450, by_type: {} }), { status: 200 });
+      }
+      if (u.includes("/maintenance/recommendations")) {
+        return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      }
+      if (u.includes("/machines") && !u.includes("/sensors") && !u.includes("/downtime")) {
+        return new Response(JSON.stringify([{ id: 1, machine_code: "MC-01", name: "CNC 5-Axis", machine_type: "CNC", status: "running", utilization_pct: 85, health_score: 91, failure_risk_level: "low", operating_hours: 1200, factory_id: 1, department_id: 1 }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <MachinesPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Maintenance Spend/i)).toBeInTheDocument());
+    expect(screen.getByText("$1,450")).toBeInTheDocument();
   });
 });

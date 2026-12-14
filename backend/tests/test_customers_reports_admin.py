@@ -29,6 +29,11 @@ def test_customer_order_lifecycle_and_summary(client, auth_headers):
     assert summary.status_code == 200
     assert summary.json()["total_orders"] >= 1
 
+    by_tier = client.get("/api/v1/customers/reports/by-tier", headers=headers)
+    assert by_tier.status_code == 200
+    assert len(by_tier.json()["items"]) >= 1
+    assert "revenue_usd" in by_tier.json()["items"][0]
+
 
 def test_reports_preview_csv_and_pdf_exports(client, auth_headers):
     headers = auth_headers("admin")

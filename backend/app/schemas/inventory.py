@@ -168,3 +168,28 @@ class StockTransferOut(ORMBaseModel):
     completed_at: Optional[datetime] = None
     notes: Optional[str] = None
     created_at: datetime
+
+
+class SupplierQuoteCreate(BaseModel):
+    quote_code: Optional[str] = None
+    supplier_id: int
+    raw_material_id: int
+    unit_price_usd: float = Field(gt=0.0)
+    lead_time_days: int = Field(default=7, ge=1)
+    min_order_qty: float = Field(default=1.0, gt=0.0)
+    valid_until: datetime
+    notes: Optional[str] = None
+
+
+class SupplierQuoteOut(ORMBaseModel):
+    id: int
+    quote_code: str
+    supplier_id: int
+    raw_material_id: int
+    unit_price_usd: float
+    lead_time_days: int
+    min_order_qty: float
+    valid_until: datetime
+    status: str
+    notes: Optional[str] = None
+    created_at: datetime

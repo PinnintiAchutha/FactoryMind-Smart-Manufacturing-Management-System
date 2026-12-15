@@ -192,3 +192,27 @@ class StockTransfer(Base, TimestampMixin):
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
+
+class SupplierQuote(Base, TimestampMixin):
+    """Supplier Request-for-Quote (RFQ) pricing and lead-time bid."""
+
+    __tablename__ = "supplier_quotes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    quote_code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    supplier_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    raw_material_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("raw_materials.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    unit_price_usd: Mapped[float] = mapped_column(Float, nullable=False)
+    lead_time_days: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
+    min_order_qty: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="active", nullable=False, index=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    supplier: Mapped[Supplier] = relationship("Supplier")
+    raw_material: Mapped[RawMaterial] = relationship("RawMaterial")
+

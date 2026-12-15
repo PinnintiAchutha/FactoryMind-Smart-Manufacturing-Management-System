@@ -71,3 +71,14 @@
   - **PR #47 (`feat/production-routing-steps`)**: Added `RoutingStep` model and product operation cycle-time estimation APIs.
   - **PR #48 (`feat/machines-calibration-logs`)**: Added `CalibrationRecord` model and overdue/failed calibration alert endpoints.
   - **PR #49 (`feat/frontend-mrp-bom-costing`)**: Integrated interactive BOM Unit Costing Breakdown modal into `MrpPage.tsx` with Vitest test coverage.
+- **Milestone 8 — Batch 6 Frontend Workspaces, AQL, RFQ, AR Aging, Drift & Security (`PR #50` – `PR #59`, all merged & closed on GitHub)**:
+  - **PR #50 (`docs/batch5-progress-sync`)**: Documented Batch 5 modules across API, DB, and progress docs (`43` backend + `16` frontend tests passing).
+  - **PR #51 (`feat/frontend-shipments-page`)**: Built `LogisticsPage.tsx` workspace for ASN tracking, checkpoint logging, and delivery SLA metrics.
+  - **PR #52 (`feat/frontend-energy-page`)**: Built `EnergyPage.tsx` sustainability dashboard with CO2 intensity chart and meter reading modal.
+  - **PR #53 (`feat/quality-sampling-plans`)**: Added `QualitySamplingPlan` model and `/api/v1/quality/sampling-plans` AQL calculator endpoints.
+  - **PR #54 (`feat/inventory-vendor-quotes`)**: Added `SupplierQuote` RFQ pricing model and `/api/v1/inventory/quotes/compare/{raw_material_id}` ranking.
+  - **PR #55 (`feat/customers-sla-credit`)**: Added `Customer.credit_limit_usd`, `PATCH /customers/{id}`, and `/reports/sla-risk` overdue/credit alerts.
+  - **PR #56 (`feat/finance-invoice-aging`)**: Added `CustomerInvoice` AR billing, partial/full payment settlement, and `/finance/aging` buckets.
+  - **PR #57 (`feat/ml-batch-scoring-drift`)**: Added fleet-wide batch ML failure scoring and live sensor distribution Z-shift drift monitoring.
+  - **PR #58 (`feat/frontend-dashboard-health-matrix`)**: Integrated Multi-Factory Operational Readiness Matrix into `DashboardPage.tsx`.
+  - **PR #59 (`feat/admin-audit-export-csv`)**: Added HTTP security headers middleware and RBAC-protected `/admin/audit-logs/export/csv` download.

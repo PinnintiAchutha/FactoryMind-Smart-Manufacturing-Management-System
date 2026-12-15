@@ -47,3 +47,15 @@
   - **PR #25 (`feat/inventory-warehouse-utilization`)**: `GET /api/v1/inventory/warehouses/summary` per-warehouse SKU, stock, and valuation summary.
   - **PR #26 (`feat/security-password-policy`)**: Enforced enterprise password complexity policy (`validate_password_strength`) on registration and password changes.
   - **PR #27 (`feat/frontend-quality-spc-panel`)**: Integrated SPC capability metrics and Pareto defect breakdown chart into `QualityPage.tsx`.
+- **Milestone 6 — Batch 4 Frontend, Deployment & ML Dataset Validation (`PR #28` – `PR #38`, all merged & closed on GitHub)**:
+  - **PR #28 (`docs/batch3-api-progress`)**: Documented Batch 3 endpoints and verified full test suite pass across backend & frontend.
+  - **PR #29 (`feat/frontend-workforce-dept-chart`)**: Integrated department productivity vs. target chart into `WorkforcePage.tsx`.
+  - **PR #30 (`feat/frontend-admin-db-stats`)**: Integrated database table row statistics and audit activity KPI strip into `AdminPage.tsx`.
+  - **PR #31 (`feat/frontend-inventory-scorecards`)**: Integrated supplier reliability scorecards panel into `InventoryPage.tsx`.
+  - **PR #32 (`feat/frontend-machines-anomalies`)**: Integrated maintenance cost KPIs and anomalous sensor feed into `MachinesPage.tsx`.
+  - **PR #33 (`feat/frontend-production-scrap`)**: Integrated production scrap rate and financial loss analytics into `ProductionPage.tsx`.
+  - **PR #34 (`feat/frontend-ml-feature-importance`)**: Integrated Scikit-learn model feature importance explainability chart into `IntelligencePage.tsx`.
+  - **PR #35 (`feat/frontend-customers-tier-chart`)**: Integrated revenue by customer tier bar chart into `CustomersPage.tsx`.
+  - **PR #36 (`feat/frontend-notifications-summary`)**: Integrated notification summary KPI cards (`Total`, `Unread`, `Critical`, `Categories`) into `NotificationsPage.tsx`.
+  - **PR #37 (`feat/deployment-healthcheck-compose`)**: Added Docker `HEALTHCHECK` probes and `restart: unless-stopped` policies with validation tests.
+  - **PR #38 (`feat/ml-dataset-validation-tests`)**: Added dataset schema, bounds, class-balance, and fixed-seed reproducibility tests across all 6 ML CSV generators.

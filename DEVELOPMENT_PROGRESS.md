@@ -82,3 +82,14 @@
   - **PR #57 (`feat/ml-batch-scoring-drift`)**: Added fleet-wide batch ML failure scoring and live sensor distribution Z-shift drift monitoring.
   - **PR #58 (`feat/frontend-dashboard-health-matrix`)**: Integrated Multi-Factory Operational Readiness Matrix into `DashboardPage.tsx`.
   - **PR #59 (`feat/admin-audit-export-csv`)**: Added HTTP security headers middleware and RBAC-protected `/admin/audit-logs/export/csv` download.
+- **Milestone 9 — Batch 7 Full-Stack Wiring & E2E Workflows (`PR #60` – `PR #69`, all merged & closed on GitHub)**:
+  - **PR #60 (`docs/batch6-progress-sync`)**: Synced API, DB, and progress docs (`49` backend + `19` frontend tests passing).
+  - **PR #61 (`feat/frontend-finance-invoices-aging`)**: Wired AR customer invoices, aging summary strip, and balance settlement into `FinancePage.tsx`.
+  - **PR #62 (`feat/frontend-ml-batch-drift`)**: Wired live sensor drift monitor and fleet batch ML failure scan into `IntelligencePage.tsx`.
+  - **PR #63 (`feat/frontend-workforce-certifications`)**: Wired operator certifications, expiry table, and training session logs into `WorkforcePage.tsx`.
+  - **PR #64 (`feat/frontend-machines-spare-calibrations`)**: Wired MRO spare parts stock, MTBF/MTTR metrics, and overdue calibration count into `MachinesPage.tsx`.
+  - **PR #65 (`feat/frontend-quality-sampling`)**: Wired AQL statistical sampling plans and lot sample calculator into `QualityPage.tsx`.
+  - **PR #66 (`feat/frontend-inventory-transfers-quotes`)**: Wired inter-warehouse stock transfers and supplier RFQ quotes into `InventoryPage.tsx`.
+  - **PR #67 (`feat/frontend-customers-sla-risk`)**: Wired Order SLA & customer credit utilization monitor into `CustomersPage.tsx`.
+  - **PR #68 (`feat/frontend-admin-audit-export`)**: Wired Audit Log CSV download action into `AdminPage.tsx`.
+  - **PR #69 (`feat/e2e-mrp-procurement-workflow`)**: Added cross-module E2E test covering Material, Routing, BOM, Order, MRP, PO Receive, Stock Transfer, Shipment, and AR Invoice settlement.

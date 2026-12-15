@@ -19,6 +19,7 @@ router = APIRouter(prefix="/notifications", tags=["Notifications & Alerts"])
 @router.get("", response_model=List[NotificationOut])
 def list_notifications(
     category: Optional[str] = None,
+    severity: Optional[str] = None,
     unread_only: bool = False,
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -27,6 +28,8 @@ def list_notifications(
     query = db.query(Notification).filter((Notification.user_id.is_(None)) | (Notification.user_id == current_user.id))
     if category:
         query = query.filter(Notification.category == category)
+    if severity:
+        query = query.filter(Notification.severity == severity)
     if unread_only:
         query = query.filter(Notification.is_read.is_(False))
     return query.order_by(Notification.created_at.desc()).limit(limit).all()
@@ -113,3 +116,22 @@ def notifications_summary(db: Session = Depends(get_db), current_user: User = De
         "by_category": by_category,
         "by_severity": by_severity,
     }
+
+
+@router.delete("/{notif_id}", response_model=StatusMessage)
+def delete_notification(
+    notif_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Dismiss a notification belonging to the current user or broadcast channel."""
+    notif = (
+        db.query(Notification)
+        .filter(Notification.id == notif_id, (Notification.user_id.is_(None)) | (Notification.user_id == current_user.id))
+        .first()
+    )
+    if not notif:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found")
+    db.delete(notif)
+    db.commit()
+    return StatusMessage(message=f"Notification #{notif_id} dismissed")

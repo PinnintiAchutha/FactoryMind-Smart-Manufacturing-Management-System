@@ -365,3 +365,32 @@ export interface MRPRun {
   created_at: string;
   recommendations: MRPRecommendation[];
 }
+
+export interface ShipmentEvent {
+  id: number;
+  shipment_id: number;
+  location: string;
+  event_status: string;
+  details: string | null;
+  occurred_at: string;
+}
+
+export interface ShipmentRecord {
+  id: number;
+  shipment_number: string;
+  direction: string;
+  customer_order_id: number | null;
+  purchase_order_id: number | null;
+  warehouse_id: number;
+  carrier: string;
+  tracking_code: string;
+  status: string;
+  freight_cost_usd: number;
+  weight_kg: number;
+  dispatched_at: string | null;
+  expected_arrival: string;
+  delivered_at: string | null;
+  notes: string | null;
+  created_at: string;
+  events: ShipmentEvent[];
+}

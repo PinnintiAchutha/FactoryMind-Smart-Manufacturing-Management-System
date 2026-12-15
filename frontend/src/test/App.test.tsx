@@ -709,4 +709,28 @@ describe("FactoryMind Frontend Components & Pages", () => {
     await waitFor(() => expect(screen.getByText(/Fleet Failure Scan/i)).toBeInTheDocument());
     expect(screen.getByText(/MC-09 — Laser Press/i)).toBeInTheDocument();
   });
+
+  it("renders WorkforcePage operator certifications and training sessions", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/workforce/analytics/departments")) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      if (u.includes("/workforce/analytics")) return new Response(JSON.stringify({ total_employees: 3, avg_productivity_score: 91, attendance_rate_pct: 98, total_overtime_hours: 4, skill_distribution: {} }), { status: 200 });
+      if (u.includes("/workforce/certifications")) {
+        return new Response(JSON.stringify([{ id: 1, employee_id: 1, certification_name: "CNC-5Axis L2", machine_category: "CNC", issued_on: "2026-01-01", expires_on: "2027-01-01", status: "active" }]), { status: 200 });
+      }
+      if (u.includes("/workforce/training")) {
+        return new Response(JSON.stringify([{ id: 1, employee_id: 1, course_title: "ISO Safety LOTO", instructor: "K. Nair", session_date: "2026-12-01", duration_hours: 3, passed: true }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <WorkforcePage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Operator Certifications & Expiry/i)).toBeInTheDocument());
+    expect(screen.getByText("CNC-5Axis L2")).toBeInTheDocument();
+    expect(screen.getByText("ISO Safety LOTO")).toBeInTheDocument();
+  });
 });

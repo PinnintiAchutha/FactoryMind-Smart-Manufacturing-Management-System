@@ -316,6 +316,22 @@ def create_schedule(
     if not machine:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Machine not found")
 
+    if payload.scheduled_end <= payload.scheduled_start:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="scheduled_end must be after scheduled_start")
+
+    req_start = payload.scheduled_start.replace(tzinfo=timezone.utc) if payload.scheduled_start.tzinfo is None else payload.scheduled_start
+    req_end = payload.scheduled_end.replace(tzinfo=timezone.utc) if payload.scheduled_end.tzinfo is None else payload.scheduled_end
+    existing_scheds = (
+        db.query(ProductionSchedule)
+        .filter(ProductionSchedule.machine_id == payload.machine_id, ProductionSchedule.status != "cancelled")
+        .all()
+    )
+    for ex in existing_scheds:
+        ex_start = ex.scheduled_start.replace(tzinfo=timezone.utc) if ex.scheduled_start.tzinfo is None else ex.scheduled_start
+        ex_end = ex.scheduled_end.replace(tzinfo=timezone.utc) if ex.scheduled_end.tzinfo is None else ex.scheduled_end
+        if ex_start < req_end and ex_end > req_start:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Machine already has an overlapping schedule in this window")
+
     hours = max((payload.scheduled_end - payload.scheduled_start).total_seconds() / 3600.0, 1.0)
     capacity = max(machine.rated_capacity_per_hour * hours, 1.0)
     impact = round(min(100.0, (payload.allocated_units / capacity) * 100.0), 1)

@@ -8,6 +8,7 @@ import { AdminPage } from "../pages/AdminPage";
 import { CustomersPage } from "../pages/CustomersPage";
 import { FinancePage } from "../pages/FinancePage";
 import { InventoryPage } from "../pages/InventoryPage";
+import { LogisticsPage } from "../pages/LogisticsPage";
 import { MachinesPage } from "../pages/MachinesPage";
 import { ProductionPage } from "../pages/ProductionPage";
 import { IntelligencePage } from "../pages/IntelligencePage";
@@ -520,5 +521,53 @@ describe("FactoryMind Frontend Components & Pages", () => {
     fireEvent.click(screen.getByText(/View Costing/i));
     await waitFor(() => expect(screen.getByText(/BOM Costing Breakdown/i)).toBeInTheDocument());
     expect(screen.getByText("79.58%")).toBeInTheDocument();
+  });
+
+  it("renders LogisticsPage with SLA KPI cards and shipment table", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/shipments/analytics/on-time")) {
+        return new Response(
+          JSON.stringify({ total_shipments: 6, delivered_count: 4, in_transit_count: 2, delayed_count: 0, on_time_rate_pct: 97.5, total_freight_usd: 3200 }),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/shipments")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 1,
+              shipment_number: "SHP-2612-AA1",
+              direction: "outbound",
+              customer_order_id: 1,
+              purchase_order_id: null,
+              warehouse_id: 1,
+              carrier: "Maersk Ground",
+              tracking_code: "MSK-4455",
+              status: "in_transit",
+              freight_cost_usd: 650,
+              weight_kg: 310,
+              dispatched_at: null,
+              expected_arrival: new Date().toISOString(),
+              delivered_at: null,
+              notes: null,
+              created_at: new Date().toISOString(),
+              events: [{ id: 1, shipment_id: 1, location: "Hub A", event_status: "in_transit", details: null, occurred_at: new Date().toISOString() }],
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <LogisticsPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Supply Chain Logistics & ASN Tracking/i)).toBeInTheDocument());
+    expect(screen.getByText("SHP-2612-AA1")).toBeInTheDocument();
+    expect(screen.getByText("97.5%")).toBeInTheDocument();
   });
 });

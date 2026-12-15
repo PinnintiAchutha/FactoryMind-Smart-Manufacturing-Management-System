@@ -3,7 +3,7 @@
 from app.models.auth import AuditLog, Permission, Role, SystemConfig, User, role_permissions
 from app.models.customers import Customer, CustomerOrder, CustomerOrderItem
 from app.models.energy import EnergyMeterReading
-from app.models.finance import CostCenter, ManufacturingCostEntry, ProductionBudget
+from app.models.finance import CostCenter, CustomerInvoice, ManufacturingCostEntry, ProductionBudget
 from app.models.intelligence import MLModelRecord, Notification, NotificationPreference
 from app.models.inventory import (
     InventoryItem,
@@ -51,6 +51,7 @@ __all__ = [
     "CustomerOrderItem",
     "EnergyMeterReading",
     "CostCenter",
+    "CustomerInvoice",
     "ManufacturingCostEntry",
     "ProductionBudget",
     "MLModelRecord",

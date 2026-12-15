@@ -65,3 +65,30 @@ class BudgetOut(ORMBaseModel):
     allocated_usd: float
     notes: Optional[str] = None
     created_at: datetime
+
+
+class InvoiceCreate(BaseModel):
+    customer_id: int
+    customer_order_id: Optional[int] = None
+    amount_usd: float = Field(gt=0.0)
+    due_date: datetime
+    notes: Optional[str] = None
+
+
+class InvoicePaymentCreate(BaseModel):
+    payment_usd: float = Field(gt=0.0)
+
+
+class InvoiceOut(ORMBaseModel):
+    id: int
+    invoice_number: str
+    customer_id: int
+    customer_order_id: Optional[int] = None
+    amount_usd: float
+    paid_amount_usd: float
+    issued_at: datetime
+    due_date: datetime
+    paid_at: Optional[datetime] = None
+    status: str
+    notes: Optional[str] = None
+    created_at: datetime

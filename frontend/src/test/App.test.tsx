@@ -786,4 +786,28 @@ describe("FactoryMind Frontend Components & Pages", () => {
     fireEvent.click(screen.getByText(/Calculate Sample/i));
     await waitFor(() => expect(screen.getByText(/Recommended Sample:/i)).toBeInTheDocument());
   });
+
+  it("renders InventoryPage inter-warehouse transfers and supplier RFQ quotes", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/inventory/suppliers/scorecards")) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      if (u.includes("/inventory/valuation")) return new Response(JSON.stringify({ total_valuation_usd: 45000, low_stock_count: 1 }), { status: 200 });
+      if (u.includes("/inventory/transfers")) {
+        return new Response(JSON.stringify([{ id: 1, transfer_number: "TRF-2612-01", source_warehouse_id: 1, destination_warehouse_id: 2, raw_material_id: 1, quantity: 50, status: "pending" }]), { status: 200 });
+      }
+      if (u.includes("/inventory/quotes")) {
+        return new Response(JSON.stringify([{ id: 1, quote_code: "RFQ-AL6061", supplier_id: 1, raw_material_id: 1, unit_price_usd: 6.2, lead_time_days: 5, min_order_qty: 100, status: "active" }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <InventoryPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Inter-Warehouse Stock Transfers/i)).toBeInTheDocument());
+    expect(screen.getByText("TRF-2612-01")).toBeInTheDocument();
+    expect(screen.getByText("RFQ-AL6061")).toBeInTheDocument();
+  });
 });

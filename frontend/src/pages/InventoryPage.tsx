@@ -16,6 +16,8 @@ export const InventoryPage: React.FC = () => {
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [movements, setMovements] = useState<any[]>([]);
   const [scorecards, setScorecards] = useState<any[]>([]);
+  const [transfers, setTransfers] = useState<any[]>([]);
+  const [quotes, setQuotes] = useState<any[]>([]);
   const [valuation, setValuation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export const InventoryPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [invRes, whRes, supRes, matRes, poRes, valRes, movRes, scRes] = await Promise.all([
+      const [invRes, whRes, supRes, matRes, poRes, valRes, movRes, scRes, trRes, qtRes] = await Promise.all([
         apiRequest<InventoryItem[]>("/inventory/items"),
         apiRequest<Warehouse[]>("/inventory/warehouses"),
         apiRequest<Supplier[]>("/inventory/suppliers"),
@@ -65,6 +67,8 @@ export const InventoryPage: React.FC = () => {
         apiRequest<any>("/inventory/valuation"),
         apiRequest<any[]>("/inventory/movements?limit=50"),
         apiRequest<{ items: any[] }>("/inventory/suppliers/scorecards"),
+        apiRequest<any[]>("/inventory/transfers").catch(() => []),
+        apiRequest<any[]>("/inventory/quotes").catch(() => []),
       ]);
       setItems(invRes);
       setWarehouses(whRes);
@@ -74,6 +78,8 @@ export const InventoryPage: React.FC = () => {
       setValuation(valRes);
       setMovements(movRes);
       setScorecards(scRes.items || []);
+      setTransfers(trRes || []);
+      setQuotes(qtRes || []);
       if (invRes.length) setMoveForm((m) => ({ ...m, inventory_item_id: invRes[0].id }));
       if (supRes.length) setPoForm((p) => ({ ...p, supplier_id: supRes[0].id }));
       if (whRes.length) setPoForm((p) => ({ ...p, warehouse_id: whRes[0].id }));
@@ -93,6 +99,11 @@ export const InventoryPage: React.FC = () => {
     e.preventDefault();
     await apiRequest("/inventory/movements", { method: "POST", body: JSON.stringify(moveForm) });
     setShowMoveModal(false);
+    loadAll();
+  };
+
+  const completeTransfer = async (id: number) => {
+    await apiRequest(`/inventory/transfers/${id}/complete`, { method: "POST" });
     loadAll();
   };
 
@@ -254,6 +265,50 @@ export const InventoryPage: React.FC = () => {
           />
         </div>
       </div>
+
+      {(transfers.length > 0 || quotes.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div>
+            <h2 className="text-lg font-semibold mb-3">Inter-Warehouse Stock Transfers</h2>
+            <DataTable
+              data={transfers}
+              pageSize={5}
+              columns={[
+                { key: "tr", header: "Transfer #", render: (t) => <span className="font-semibold">{t.transfer_number}</span> },
+                { key: "rt", header: "Route", render: (t) => `WH#${t.source_warehouse_id} → WH#${t.destination_warehouse_id}` },
+                { key: "q", header: "Qty", render: (t) => t.quantity },
+                { key: "st", header: "Status", render: (t) => <StatusBadge value={t.status} /> },
+                {
+                  key: "act",
+                  header: "Action",
+                  render: (t) =>
+                    canWrite && t.status === "pending" ? (
+                      <button onClick={() => completeTransfer(t.id)} className="px-2 py-1 text-xs rounded bg-emerald-50 text-emerald-700">
+                        Complete
+                      </button>
+                    ) : (
+                      "—"
+                    ),
+                },
+              ]}
+            />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold mb-3">Active Supplier RFQ Quotes</h2>
+            <DataTable
+              data={quotes}
+              pageSize={5}
+              columns={[
+                { key: "qc", header: "Quote #", render: (q) => <span className="font-semibold">{q.quote_code}</span> },
+                { key: "up", header: "Unit Price", render: (q) => `$${q.unit_price_usd}` },
+                { key: "lt", header: "Lead Time", render: (q) => `${q.lead_time_days}d` },
+                { key: "moq", header: "MOQ", render: (q) => q.min_order_qty },
+                { key: "st", header: "Status", render: (q) => <StatusBadge value={q.status} /> },
+              ]}
+            />
+          </div>
+        </div>
+      )}
 
       <Modal open={showMoveModal} title="Record Stock Movement" onClose={() => setShowMoveModal(false)}>
         <form onSubmit={submitMovement} className="space-y-3">

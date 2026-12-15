@@ -762,4 +762,28 @@ describe("FactoryMind Frontend Components & Pages", () => {
     expect(screen.getByText("SP-BRG-6205")).toBeInTheDocument();
     expect(screen.getByText(/Overdue Calibrations \(1\)/i)).toBeInTheDocument();
   });
+
+  it("renders QualityPage AQL sampling plans and calculates lot sample", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/quality/sampling-plans/calculate")) {
+        return new Response(JSON.stringify({ lot_size: 500, aql_pct: 1.5, recommended_sample_size: 25, accept_number: 0, reject_number: 1 }), { status: 200 });
+      }
+      if (u.includes("/quality/sampling-plans")) {
+        return new Response(JSON.stringify([{ id: 1, plan_code: "AQL-STD-15", product_category: "Hydraulic", inspection_level: "Level-II", aql_limit_pct: 1.5, sample_ratio_pct: 5, min_sample_size: 10, is_active: true }]), { status: 200 });
+      }
+      if (u.includes("/quality/summary")) return new Response(JSON.stringify({ total_inspections: 4, overall_pass_rate_pct: 98, total_rejected_units: 2, avg_quality_score: 97 }), { status: 200 });
+      if (u.includes("/quality/spc")) return new Response(JSON.stringify({ sample_count: 4, mean_score_pct: 97, lcl_pct: 90, ucl_pct: 100, cpk_estimate: 1.6, out_of_control_count: 0, pareto_defects: [] }), { status: 200 });
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <QualityPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText("AQL-STD-15")).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/Calculate Sample/i));
+    await waitFor(() => expect(screen.getByText(/Recommended Sample:/i)).toBeInTheDocument());
+  });
 });

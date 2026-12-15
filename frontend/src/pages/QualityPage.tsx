@@ -15,6 +15,9 @@ export const QualityPage: React.FC = () => {
   const [batches, setBatches] = useState<ProductionBatch[]>([]);
   const [summary, setSummary] = useState<any>(null);
   const [spc, setSpc] = useState<any>(null);
+  const [samplingPlans, setSamplingPlans] = useState<any[]>([]);
+  const [aqlLotSize, setAqlLotSize] = useState(500);
+  const [aqlResult, setAqlResult] = useState<{ recommended_sample_size: number; accept_number: number; reject_number: number } | null>(null);
   const [traceQuery, setTraceQuery] = useState("BAT-2612-A1");
   const [traceResult, setTraceResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -52,13 +55,14 @@ export const QualityPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [ins, def, cap, bat, sum, spcRes] = await Promise.all([
+      const [ins, def, cap, bat, sum, spcRes, plansRes] = await Promise.all([
         apiRequest<QualityInspection[]>("/quality/inspections"),
         apiRequest<DefectRecord[]>("/quality/defects"),
         apiRequest<CorrectiveAction[]>("/quality/capa"),
         apiRequest<ProductionBatch[]>("/production/batches"),
         apiRequest<any>("/quality/summary"),
         apiRequest<any>("/quality/spc"),
+        apiRequest<any[]>("/quality/sampling-plans").catch(() => []),
       ]);
       setInspections(ins);
       setDefects(def);
@@ -66,6 +70,7 @@ export const QualityPage: React.FC = () => {
       setBatches(bat);
       setSummary(sum);
       setSpc(spcRes);
+      setSamplingPlans(plansRes || []);
       if (bat.length) setForm((f) => ({ ...f, batch_id: bat[0].id }));
       if (ins.length) setDefectForm((d) => ({ ...d, inspection_id: ins[0].id }));
       if (def.length) setCapaForm((c) => ({ ...c, defect_id: def[0].id }));
@@ -85,6 +90,14 @@ export const QualityPage: React.FC = () => {
     await apiRequest("/quality/inspections", { method: "POST", body: JSON.stringify(form) });
     setShowModal(false);
     loadAll();
+  };
+
+  const calculateAqlSample = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await apiRequest<{ recommended_sample_size: number; accept_number: number; reject_number: number }>(
+      `/quality/sampling-plans/calculate?lot_size=${aqlLotSize}&aql_pct=1.5&sample_ratio_pct=5.0&min_sample_size=10`
+    );
+    setAqlResult(res);
   };
 
   const submitDefect = async (e: React.FormEvent) => {
@@ -287,6 +300,46 @@ export const QualityPage: React.FC = () => {
           />
         </div>
       </div>
+
+      {(samplingPlans.length > 0 || true) && (
+        <div className="card-surface p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold">AQL Statistical Sampling Plans & Lot Calculator</h3>
+            <form onSubmit={calculateAqlSample} className="flex items-center gap-2 text-xs">
+              <label className="text-slate-500">Lot Size:</label>
+              <input
+                type="number"
+                min={1}
+                value={aqlLotSize}
+                onChange={(e) => setAqlLotSize(Number(e.target.value))}
+                className="input-field w-24 text-xs"
+                aria-label="AQL Lot Size"
+              />
+              <button type="submit" className="btn-secondary text-xs">Calculate Sample</button>
+            </form>
+          </div>
+          {aqlResult && (
+            <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 text-xs flex flex-wrap gap-4">
+              <span>Recommended Sample: <strong>{aqlResult.recommended_sample_size}</strong> units</span>
+              <span>Accept Max: <strong>{aqlResult.accept_number}</strong></span>
+              <span>Reject Min: <strong>{aqlResult.reject_number}</strong></span>
+            </div>
+          )}
+          {samplingPlans.length > 0 && (
+            <DataTable
+              data={samplingPlans}
+              pageSize={4}
+              columns={[
+                { key: "code", header: "Plan Code", render: (p) => <span className="font-semibold">{p.plan_code}</span> },
+                { key: "cat", header: "Category", render: (p) => p.product_category },
+                { key: "lvl", header: "Level", render: (p) => p.inspection_level },
+                { key: "aql", header: "AQL %", render: (p) => `${p.aql_limit_pct}%` },
+                { key: "ratio", header: "Sample Ratio", render: (p) => `${p.sample_ratio_pct}% (min ${p.min_sample_size})` },
+              ]}
+            />
+          )}
+        </div>
+      )}
 
       <Modal open={showModal} title="Record Quality Inspection" onClose={() => setShowModal(false)}>
         <form onSubmit={submitInspection} className="space-y-3">

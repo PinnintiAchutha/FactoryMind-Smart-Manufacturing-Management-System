@@ -6,6 +6,7 @@ import { AuthProvider } from "../context/AuthContext";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import { AdminPage } from "../pages/AdminPage";
 import { CustomersPage } from "../pages/CustomersPage";
+import { EnergyPage } from "../pages/EnergyPage";
 import { FinancePage } from "../pages/FinancePage";
 import { InventoryPage } from "../pages/InventoryPage";
 import { LogisticsPage } from "../pages/LogisticsPage";
@@ -569,5 +570,39 @@ describe("FactoryMind Frontend Components & Pages", () => {
     await waitFor(() => expect(screen.getByText(/Supply Chain Logistics & ASN Tracking/i)).toBeInTheDocument());
     expect(screen.getByText("SHP-2612-AA1")).toBeInTheDocument();
     expect(screen.getByText("97.5%")).toBeInTheDocument();
+  });
+
+  it("renders EnergyPage with sustainability KPIs and carbon intensity chart", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/energy/summary")) {
+        return new Response(
+          JSON.stringify({ total_readings: 4, total_kwh: 2400, max_peak_kw: 82, avg_power_factor: 0.96, total_carbon_kg_co2: 1008, total_energy_cost_usd: 288 }),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/energy/intensity")) {
+        return new Response(
+          JSON.stringify({ items: [{ factory_id: 1, factory_name: "Pune Plant", total_kwh: 2400, completed_units: 1200, kwh_per_unit: 2.0, carbon_kg_co2: 1008, energy_cost_usd: 288 }] }),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/energy/readings")) {
+        return new Response(
+          JSON.stringify([{ id: 1, factory_id: 1, machine_id: 1, meter_code: "MTR-CNC-01", kwh_consumed: 620, peak_kw: 78, power_factor: 0.97, carbon_kg_co2: 260.4, tariff_usd_per_kwh: 0.12, energy_cost_usd: 74.4, shift_label: "day", recorded_at: new Date().toISOString() }]),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <EnergyPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Energy & Sustainability Telemetry/i)).toBeInTheDocument());
+    expect(screen.getByText("MTR-CNC-01")).toBeInTheDocument();
+    expect(screen.getByText(/Plant Carbon Emissions/i)).toBeInTheDocument();
   });
 });

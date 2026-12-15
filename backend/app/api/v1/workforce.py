@@ -314,3 +314,37 @@ def record_training_session(
     db.commit()
     db.refresh(session)
     return session
+
+
+@router.get("/employees/{emp_id}/summary")
+def get_employee_summary(
+    emp_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return attendance, shift, overtime, certification, and training metrics for a single employee."""
+    emp = db.query(Employee).filter(Employee.id == emp_id).first()
+    if not emp:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
+
+    shifts = db.query(ShiftSchedule).filter(ShiftSchedule.employee_id == emp_id).all()
+    att = db.query(AttendanceRecord).filter(AttendanceRecord.employee_id == emp_id).all()
+    certs = db.query(OperatorCertification).filter(OperatorCertification.employee_id == emp_id).all()
+    trainings = db.query(TrainingSession).filter(TrainingSession.employee_id == emp_id).all()
+
+    present = sum(1 for a in att if a.status in ("present", "late"))
+    return {
+        "employee_id": emp.id,
+        "employee_code": emp.employee_code,
+        "full_name": emp.full_name,
+        "job_title": emp.job_title,
+        "status": emp.status,
+        "productivity_score": emp.productivity_score,
+        "shift_count": len(shifts),
+        "attendance_rate_pct": round((present / len(att)) * 100.0, 2) if att else 100.0,
+        "total_hours_worked": round(sum(a.hours_worked for a in att), 2),
+        "total_overtime_hours": round(sum(a.overtime_hours for a in att), 2),
+        "total_units_produced": sum(a.units_produced for a in att),
+        "active_certifications": sum(1 for c in certs if c.status == "active"),
+        "passed_trainings": sum(1 for t in trainings if t.passed),
+    }

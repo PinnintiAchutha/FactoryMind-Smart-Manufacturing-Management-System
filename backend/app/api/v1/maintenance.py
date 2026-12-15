@@ -9,8 +9,16 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_current_user, require_permissions
 from app.models.auth import User
-from app.models.machines import Machine, MaintenanceRecord
-from app.schemas.machines import MaintenanceCreate, MaintenanceOut, MaintenanceUpdate
+from app.models.machines import Machine, MaintenanceRecord, SparePart, SparePartUsage
+from app.schemas.machines import (
+    MaintenanceCreate,
+    MaintenanceOut,
+    MaintenanceUpdate,
+    SparePartCreate,
+    SparePartOut,
+    SparePartUsageCreate,
+    SparePartUsageOut,
+)
 from app.services.audit_service import log_audit
 
 router = APIRouter(prefix="/maintenance", tags=["Maintenance & Predictive Care"])
@@ -145,3 +153,106 @@ def maintenance_cost_analytics(db: Session = Depends(get_db), _current_user: Use
         "open_tickets": sum(1 for r in records if r.status in ("scheduled", "in_progress")),
         "by_type": by_type,
     }
+
+
+@router.get("/spare-parts", response_model=List[SparePartOut])
+def list_spare_parts(
+    low_stock_only: bool = False,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    query = db.query(SparePart)
+    if low_stock_only:
+        query = query.filter(SparePart.quantity_on_hand <= SparePart.reorder_point)
+    return query.order_by(SparePart.id.asc()).all()
+
+
+@router.post("/spare-parts", response_model=SparePartOut, status_code=status.HTTP_201_CREATED)
+def create_spare_part(
+    payload: SparePartCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("maintenance:write")),
+):
+    if db.query(SparePart).filter(SparePart.part_number == payload.part_number).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Spare part number already exists")
+    part = SparePart(**payload.model_dump())
+    db.add(part)
+    log_audit(
+        db,
+        action="spare_part_created",
+        entity_type="spare_part",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"part_number": payload.part_number, "qty": payload.quantity_on_hand},
+    )
+    db.commit()
+    db.refresh(part)
+    return part
+
+
+@router.post("/{record_id}/parts-used", response_model=SparePartUsageOut, status_code=status.HTTP_201_CREATED)
+def consume_spare_part(
+    record_id: int,
+    payload: SparePartUsageCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("maintenance:write")),
+):
+    record = db.query(MaintenanceRecord).filter(MaintenanceRecord.id == record_id).first()
+    if not record:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maintenance record not found")
+    part = db.query(SparePart).filter(SparePart.id == payload.spare_part_id).first()
+    if not part:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Spare part not found")
+    if part.quantity_on_hand < payload.quantity_used:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient spare part stock")
+
+    part.quantity_on_hand -= payload.quantity_used
+    total_cost = round(part.unit_cost_usd * payload.quantity_used, 2)
+    record.cost = round(record.cost + total_cost, 2)
+    usage = SparePartUsage(
+        maintenance_record_id=record.id,
+        spare_part_id=part.id,
+        quantity_used=payload.quantity_used,
+        total_cost_usd=total_cost,
+    )
+    db.add(usage)
+    log_audit(
+        db,
+        action="spare_part_consumed",
+        entity_type="maintenance_record",
+        entity_id=record.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"part_number": part.part_number, "qty": payload.quantity_used, "cost": total_cost},
+    )
+    db.commit()
+    db.refresh(usage)
+    return usage
+
+
+@router.get("/analytics/mtbf")
+def maintenance_mtbf_analytics(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Compute per-machine Mean Time Between Failures (MTBF) and Mean Time To Repair (MTTR)."""
+    machines = db.query(Machine).order_by(Machine.id.asc()).all()
+    items = []
+    for m in machines:
+        failures = [r for r in m.maintenance_records if r.maintenance_type in ("corrective", "emergency")]
+        failure_count = len(failures)
+        mtbf_hours = round(m.operating_hours / failure_count, 2) if failure_count > 0 else round(m.operating_hours, 2)
+        downtime_sum = sum(r.downtime_hours for r in failures)
+        mttr_hours = round(downtime_sum / failure_count, 2) if failure_count > 0 else 0.0
+        items.append(
+            {
+                "machine_id": m.id,
+                "machine_code": m.machine_code,
+                "machine_name": m.name,
+                "operating_hours": m.operating_hours,
+                "failure_events": failure_count,
+                "mtbf_hours": mtbf_hours,
+                "mttr_hours": mttr_hours,
+            }
+        )
+    return {"items": items}

@@ -16,7 +16,15 @@ from app.models.inventory import (
     Warehouse,
 )
 from app.models.logistics import Shipment, ShipmentEvent
-from app.models.machines import DowntimeRecord, Machine, MachineSensorReading, MaintenanceRecord, SparePart, SparePartUsage
+from app.models.machines import (
+    CalibrationRecord,
+    DowntimeRecord,
+    Machine,
+    MachineSensorReading,
+    MaintenanceRecord,
+    SparePart,
+    SparePartUsage,
+)
 from app.models.mrp import BOMItem, BillOfMaterials, MRPRecommendation, MRPRun
 from app.models.organization import (
     AttendanceRecord,
@@ -57,6 +65,7 @@ __all__ = [
     "Warehouse",
     "Shipment",
     "ShipmentEvent",
+    "CalibrationRecord",
     "DowntimeRecord",
     "Machine",
     "MachineSensorReading",

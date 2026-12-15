@@ -23,6 +23,7 @@ import {
   Wifi,
   WifiOff,
   X,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
@@ -35,6 +36,7 @@ const NAV_ITEMS = [
   { to: "/production", label: "Production", icon: FactoryIcon },
   { to: "/mrp", label: "BOM & MRP", icon: GitBranch },
   { to: "/machines", label: "Machines & Care", icon: Cog },
+  { to: "/energy", label: "Energy & CO2", icon: Zap },
   { to: "/inventory", label: "Inventory", icon: Boxes },
   { to: "/logistics", label: "Logistics", icon: Truck },
   { to: "/quality", label: "Quality (QMS)", icon: ClipboardCheck },

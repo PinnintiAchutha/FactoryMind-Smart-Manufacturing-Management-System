@@ -27,7 +27,7 @@ from app.models.organization import (
     ShiftSchedule,
     TrainingSession,
 )
-from app.models.production import ProductionBatch, ProductionOrder, ProductionSchedule, Product
+from app.models.production import ProductionBatch, ProductionOrder, ProductionSchedule, Product, RoutingStep
 from app.models.quality import CorrectiveAction, DefectRecord, QualityInspection
 
 __all__ = [
@@ -78,6 +78,7 @@ __all__ = [
     "ProductionOrder",
     "ProductionSchedule",
     "Product",
+    "RoutingStep",
     "CorrectiveAction",
     "DefectRecord",
     "QualityInspection",

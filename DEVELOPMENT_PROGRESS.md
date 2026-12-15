@@ -93,3 +93,15 @@
   - **PR #67 (`feat/frontend-customers-sla-risk`)**: Wired Order SLA & customer credit utilization monitor into `CustomersPage.tsx`.
   - **PR #68 (`feat/frontend-admin-audit-export`)**: Wired Audit Log CSV download action into `AdminPage.tsx`.
   - **PR #69 (`feat/e2e-mrp-procurement-workflow`)**: Added cross-module E2E test covering Material, Routing, BOM, Order, MRP, PO Receive, Stock Transfer, Shipment, and AR Invoice settlement.
+- **Milestone 10 — Batch 8 UI Hardening, Workflow Guards & Security Matrix (`PR #70` – `PR #80`, all merged & closed on GitHub)**:
+  - **PR #70 (`docs/batch7-progress-sync`)**: Documented Batch 7 and verified full backend (`50` passed) & frontend (`27` passed) suites.
+  - **PR #71 (`feat/production-routing-ui`)**: Wired `GET /production/orders/{id}/cycle-estimate` modal into `ProductionPage.tsx`.
+  - **PR #72 (`feat/workforce-shift-coverage-ui`)**: Wired shift staffing coverage badges (`AM`, `PM`, `Night`) into `WorkforcePage.tsx`.
+  - **PR #73 (`feat/quality-root-causes-ui`)**: Wired defect severity & CAPA closure counts into `QualityPage.tsx`.
+  - **PR #74 (`feat/inventory-warehouse-summary-ui`)**: Wired warehouse inventory valuation breakdown chart into `InventoryPage.tsx`.
+  - **PR #75 (`feat/reports-catalog-ui`)**: Wired dynamic `/api/v1/reports` catalog metadata into `ReportsPage.tsx`.
+  - **PR #76 (`feat/backend-production-shift-conflict-check`)**: Enforced machine schedule window validity and overlap conflict checks (`409`).
+  - **PR #77 (`test/inventory-po-cancel-suite`)**: Added purchase order cancellation workflow integration test coverage.
+  - **PR #78 (`fix/inventory-po-cancel-route`)**: Implemented `POST /api/v1/inventory/purchase-orders/{po_id}/cancel` with status guards and audit trail.
+  - **PR #79 (`feat/backend-notifications-category-filter`)**: Added `severity` query filtering and `DELETE /api/v1/notifications/{id}` dismissal.
+  - **PR #80 (`feat/backend-rbac-matrix-tests`)**: Added 8-endpoint parametrized RBAC negative-authorization matrix tests.

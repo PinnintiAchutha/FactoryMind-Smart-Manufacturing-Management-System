@@ -714,6 +714,7 @@ describe("FactoryMind Frontend Components & Pages", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
       const u = String(url);
       if (u.includes("/workforce/analytics/departments")) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      if (u.includes("/workforce/shifts/coverage")) return new Response(JSON.stringify({ total_assignments: 6, unique_operators_by_shift: { morning: 3, afternoon: 2, night: 1 } }), { status: 200 });
       if (u.includes("/workforce/analytics")) return new Response(JSON.stringify({ total_employees: 3, avg_productivity_score: 91, attendance_rate_pct: 98, total_overtime_hours: 4, skill_distribution: {} }), { status: 200 });
       if (u.includes("/workforce/certifications")) {
         return new Response(JSON.stringify([{ id: 1, employee_id: 1, certification_name: "CNC-5Axis L2", machine_category: "CNC", issued_on: "2026-01-01", expires_on: "2027-01-01", status: "active" }]), { status: 200 });
@@ -732,6 +733,7 @@ describe("FactoryMind Frontend Components & Pages", () => {
     await waitFor(() => expect(screen.getByText(/Operator Certifications & Expiry/i)).toBeInTheDocument());
     expect(screen.getByText("CNC-5Axis L2")).toBeInTheDocument();
     expect(screen.getByText("ISO Safety LOTO")).toBeInTheDocument();
+    expect(screen.getByText("AM: 3")).toBeInTheDocument();
   });
 
   it("renders MachinesPage spare parts stock and MTBF reliability table", async () => {

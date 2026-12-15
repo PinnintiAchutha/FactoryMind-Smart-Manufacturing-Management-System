@@ -115,3 +115,21 @@ class ProductionBatch(Base, TimestampMixin):
     quality_inspections: Mapped[List["QualityInspection"]] = relationship(
         "QualityInspection", back_populates="batch"
     )
+
+
+class RoutingStep(Base, TimestampMixin):
+    """Sequential manufacturing operation routing step defined per product."""
+
+    __tablename__ = "routing_steps"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    product_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    sequence_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    operation_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    workcenter_type: Mapped[str] = mapped_column(String(80), nullable=False, default="CNC")
+    setup_minutes: Mapped[float] = mapped_column(Float, default=15.0, nullable=False)
+    run_minutes_per_unit: Mapped[float] = mapped_column(Float, default=2.0, nullable=False)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+

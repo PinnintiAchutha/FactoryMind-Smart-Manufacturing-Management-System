@@ -127,3 +127,23 @@ class ProductionBatchOut(ORMBaseModel):
     status: str
     manufactured_at: datetime
     raw_material_lot: Optional[str] = None
+
+
+class RoutingStepCreate(BaseModel):
+    sequence_no: int = Field(ge=1)
+    operation_name: str = Field(min_length=2, max_length=120)
+    workcenter_type: str = Field(default="CNC", max_length=80)
+    setup_minutes: float = Field(default=15.0, ge=0.0)
+    run_minutes_per_unit: float = Field(default=2.0, gt=0.0)
+    notes: Optional[str] = None
+
+
+class RoutingStepOut(ORMBaseModel):
+    id: int
+    product_id: int
+    sequence_no: int
+    operation_name: str
+    workcenter_type: str
+    setup_minutes: float
+    run_minutes_per_unit: float
+    notes: Optional[str] = None

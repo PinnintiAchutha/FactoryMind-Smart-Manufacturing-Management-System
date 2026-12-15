@@ -16,6 +16,7 @@ export const QualityPage: React.FC = () => {
   const [summary, setSummary] = useState<any>(null);
   const [spc, setSpc] = useState<any>(null);
   const [samplingPlans, setSamplingPlans] = useState<any[]>([]);
+  const [rootCauses, setRootCauses] = useState<{ total_defective_units: number; open_capa_count: number; closed_capa_count: number; by_severity: Record<string, number> } | null>(null);
   const [aqlLotSize, setAqlLotSize] = useState(500);
   const [aqlResult, setAqlResult] = useState<{ recommended_sample_size: number; accept_number: number; reject_number: number } | null>(null);
   const [traceQuery, setTraceQuery] = useState("BAT-2612-A1");
@@ -55,7 +56,7 @@ export const QualityPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [ins, def, cap, bat, sum, spcRes, plansRes] = await Promise.all([
+      const [ins, def, cap, bat, sum, spcRes, plansRes, rcRes] = await Promise.all([
         apiRequest<QualityInspection[]>("/quality/inspections"),
         apiRequest<DefectRecord[]>("/quality/defects"),
         apiRequest<CorrectiveAction[]>("/quality/capa"),
@@ -63,6 +64,7 @@ export const QualityPage: React.FC = () => {
         apiRequest<any>("/quality/summary"),
         apiRequest<any>("/quality/spc"),
         apiRequest<any[]>("/quality/sampling-plans").catch(() => []),
+        apiRequest<any>("/quality/defects/root-causes").catch(() => null),
       ]);
       setInspections(ins);
       setDefects(def);
@@ -71,6 +73,7 @@ export const QualityPage: React.FC = () => {
       setSummary(sum);
       setSpc(spcRes);
       setSamplingPlans(plansRes || []);
+      if (rcRes?.by_severity) setRootCauses(rcRes);
       if (bat.length) setForm((f) => ({ ...f, batch_id: bat[0].id }));
       if (ins.length) setDefectForm((d) => ({ ...d, inspection_id: ins[0].id }));
       if (def.length) setCapaForm((c) => ({ ...c, defect_id: def[0].id }));
@@ -263,7 +266,16 @@ export const QualityPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div>
-          <h2 className="text-lg font-semibold mb-3">Defect Records ({defects.length})</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="text-lg font-semibold">Defect Records ({defects.length})</h2>
+            {rootCauses && (
+              <div className="flex gap-2 text-xs">
+                <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700">Critical: {rootCauses.by_severity.critical || 0}</span>
+                <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700">Open CAPA: {rootCauses.open_capa_count}</span>
+                <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">Closed CAPA: {rootCauses.closed_capa_count}</span>
+              </div>
+            )}
+          </div>
           <DataTable
             data={defects}
             pageSize={5}

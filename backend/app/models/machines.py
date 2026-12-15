@@ -122,3 +122,34 @@ class DowntimeRecord(Base, TimestampMixin):
     production_loss_units: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     machine: Mapped[Machine] = relationship("Machine", back_populates="downtime_records")
+
+
+class SparePart(Base, TimestampMixin):
+    """MRO spare component inventory kept for machine maintenance work orders."""
+
+    __tablename__ = "spare_parts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    part_number: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    compatible_machine_type: Mapped[str] = mapped_column(String(80), nullable=False, default="Universal")
+    quantity_on_hand: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    reorder_point: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    unit_cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+
+
+class SparePartUsage(Base):
+    """Spare part consumption ledger tied to a specific maintenance work order."""
+
+    __tablename__ = "spare_part_usages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    maintenance_record_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("maintenance_records.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    spare_part_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("spare_parts.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    quantity_used: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

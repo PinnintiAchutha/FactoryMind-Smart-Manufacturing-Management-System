@@ -132,3 +132,37 @@ class DowntimeOut(ORMBaseModel):
     ended_at: Optional[datetime] = None
     duration_minutes: float
     production_loss_units: int
+
+
+class SparePartCreate(BaseModel):
+    part_number: str = Field(min_length=2, max_length=48)
+    name: str = Field(min_length=2, max_length=160)
+    compatible_machine_type: str = "Universal"
+    quantity_on_hand: int = Field(default=0, ge=0)
+    reorder_point: int = Field(default=5, ge=0)
+    unit_cost_usd: float = Field(default=0.0, ge=0.0)
+
+
+class SparePartOut(ORMBaseModel):
+    id: int
+    part_number: str
+    name: str
+    compatible_machine_type: str
+    quantity_on_hand: int
+    reorder_point: int
+    unit_cost_usd: float
+    created_at: datetime
+
+
+class SparePartUsageCreate(BaseModel):
+    spare_part_id: int
+    quantity_used: int = Field(gt=0)
+
+
+class SparePartUsageOut(ORMBaseModel):
+    id: int
+    maintenance_record_id: int
+    spare_part_id: int
+    quantity_used: int
+    total_cost_usd: float
+    recorded_at: datetime

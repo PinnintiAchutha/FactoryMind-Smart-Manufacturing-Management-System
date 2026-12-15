@@ -124,3 +124,38 @@ class AttendanceRecord(Base, TimestampMixin):
     check_out_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     employee: Mapped[Employee] = relationship("Employee", back_populates="attendance_records")
+
+
+class OperatorCertification(Base, TimestampMixin):
+    """Safety and machine-operation qualification record for an employee."""
+
+    __tablename__ = "operator_certifications"
+    __table_args__ = (Index("ix_cert_emp_expiry", "employee_id", "expires_on"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    employee_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    certification_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    machine_category: Mapped[str] = mapped_column(String(80), nullable=False, default="CNC")
+    issued_on: Mapped[date] = mapped_column(Date, nullable=False)
+    expires_on: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(24), default="active", nullable=False)
+
+
+class TrainingSession(Base, TimestampMixin):
+    """Completed or scheduled workforce upskilling and safety training session."""
+
+    __tablename__ = "training_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    employee_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    course_title: Mapped[str] = mapped_column(String(160), nullable=False)
+    instructor: Mapped[str] = mapped_column(String(120), nullable=False)
+    session_date: Mapped[date] = mapped_column(Date, nullable=False)
+    duration_hours: Mapped[float] = mapped_column(Float, default=2.0, nullable=False)
+    assessment_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    passed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+

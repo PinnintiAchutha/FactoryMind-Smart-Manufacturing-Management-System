@@ -93,6 +93,12 @@ describe("FactoryMind Frontend Components & Pages", () => {
       if (u.includes("/organizations/factories")) {
         return new Response(JSON.stringify([{ id: 1, code: "FAC-1", name: "Pune Plant", location: "Pune", country: "India", timezone: "UTC", daily_capacity_units: 5000, is_active: true }]), { status: 200 });
       }
+      if (u.endsWith("/reports")) {
+        return new Response(
+          JSON.stringify({ reports: [{ report_type: "production", title: "Production Orders", description: "Throughput and scrap compliance" }] }),
+          { status: 200 }
+        );
+      }
       return new Response(
         JSON.stringify({
           title: "Production Performance Report",
@@ -106,6 +112,7 @@ describe("FactoryMind Frontend Components & Pages", () => {
 
     render(<ReportsPage />);
     await waitFor(() => expect(screen.getByText("Production Performance Report")).toBeInTheDocument());
+    expect(screen.getByText(/Throughput and scrap compliance/i)).toBeInTheDocument();
     expect(screen.getByLabelText("Start date")).toBeInTheDocument();
     expect(screen.getByLabelText("End date")).toBeInTheDocument();
     expect(screen.getAllByText("PO-101").length).toBeGreaterThanOrEqual(1);

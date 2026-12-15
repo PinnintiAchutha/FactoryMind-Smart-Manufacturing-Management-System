@@ -682,4 +682,31 @@ describe("FactoryMind Frontend Components & Pages", () => {
     expect(screen.getByText("INV-2612-8811")).toBeInTheDocument();
     expect(screen.getAllByText(/4,200/).length).toBeGreaterThanOrEqual(1);
   });
+
+  it("renders IntelligencePage drift monitor and executes fleet batch risk scan", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      const u = String(url);
+      if (u.includes("/ml/models") && !u.includes("/features")) {
+        return new Response(JSON.stringify([{ id: 1, model_key: "machine_failure", display_name: "Failure Classifier", algorithm: "RandomForest", task_type: "classification", version: "1.0.0", training_rows: 1500, validation_metrics: { accuracy: 0.94 }, feature_names: ["temperature_c"], trained_at: new Date().toISOString() }]), { status: 200 });
+      }
+      if (u.includes("/ml/insights")) return new Response(JSON.stringify({ recommendations: ["Nominal"] }), { status: 200 });
+      if (u.includes("/ml/drift")) {
+        return new Response(JSON.stringify({ live_sample_count: 10, drift_alert_count: 0, overall_status: "stable", features: [{ feature: "temperature_c", z_shift: 0.24, drift_detected: false }] }), { status: 200 });
+      }
+      if (u.includes("/ml/predict/batch-machine-failure") && init?.method === "POST") {
+        return new Response(JSON.stringify({ model_key: "machine_failure", machines_scored: 2, high_risk_count: 1, predictions: [{ machine_code: "MC-09", machine_name: "Laser Press", failure_probability: 0.81, risk_level: "high" }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <IntelligencePage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Telemetry Drift Monitor/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/Scan Fleet Risk/i));
+    await waitFor(() => expect(screen.getByText(/Fleet Failure Scan/i)).toBeInTheDocument());
+    expect(screen.getByText(/MC-09 — Laser Press/i)).toBeInTheDocument();
+  });
 });

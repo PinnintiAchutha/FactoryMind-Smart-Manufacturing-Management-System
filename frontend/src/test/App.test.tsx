@@ -774,6 +774,9 @@ describe("FactoryMind Frontend Components & Pages", () => {
       if (u.includes("/quality/sampling-plans")) {
         return new Response(JSON.stringify([{ id: 1, plan_code: "AQL-STD-15", product_category: "Hydraulic", inspection_level: "Level-II", aql_limit_pct: 1.5, sample_ratio_pct: 5, min_sample_size: 10, is_active: true }]), { status: 200 });
       }
+      if (u.includes("/quality/defects/root-causes")) {
+        return new Response(JSON.stringify({ total_defect_records: 3, total_defective_units: 12, by_severity: { critical: 2, major: 6, minor: 4 }, by_disposition: {}, open_capa_count: 1, closed_capa_count: 4 }), { status: 200 });
+      }
       if (u.includes("/quality/summary")) return new Response(JSON.stringify({ total_inspections: 4, overall_pass_rate_pct: 98, total_rejected_units: 2, avg_quality_score: 97 }), { status: 200 });
       if (u.includes("/quality/spc")) return new Response(JSON.stringify({ sample_count: 4, mean_score_pct: 97, lcl_pct: 90, ucl_pct: 100, cpk_estimate: 1.6, out_of_control_count: 0, pareto_defects: [] }), { status: 200 });
       return new Response(JSON.stringify([]), { status: 200 });
@@ -785,6 +788,7 @@ describe("FactoryMind Frontend Components & Pages", () => {
       </AuthProvider>
     );
     await waitFor(() => expect(screen.getByText("AQL-STD-15")).toBeInTheDocument());
+    expect(screen.getByText("Closed CAPA: 4")).toBeInTheDocument();
     fireEvent.click(screen.getByText(/Calculate Sample/i));
     await waitFor(() => expect(screen.getByText(/Recommended Sample:/i)).toBeInTheDocument());
   });

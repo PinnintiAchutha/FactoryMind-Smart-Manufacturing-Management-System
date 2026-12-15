@@ -24,6 +24,7 @@ class Customer(Base, TimestampMixin):
     phone: Mapped[str] = mapped_column(String(40), nullable=False)
     address: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     tier: Mapped[str] = mapped_column(String(24), default="standard", nullable=False)  # strategic, enterprise, standard
+    credit_limit_usd: Mapped[float] = mapped_column(Float, default=100000.0, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     orders: Mapped[List["CustomerOrder"]] = relationship("CustomerOrder", back_populates="customer")

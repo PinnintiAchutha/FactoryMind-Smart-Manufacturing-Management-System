@@ -335,3 +335,36 @@ def list_overdue_calibrations(
         .order_by(CalibrationRecord.due_date.asc())
         .all()
     )
+
+
+@router.get("/analytics/maintenance-due")
+def list_machines_due_for_maintenance(
+    health_threshold: float = Query(65.0, ge=0.0, le=100.0),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Identify machines overdue for scheduled maintenance or below acceptable health/risk thresholds."""
+    now = datetime.now(timezone.utc)
+    machines = db.query(Machine).order_by(Machine.health_score.asc()).all()
+    due_list = []
+    for m in machines:
+        next_due = (
+            m.next_maintenance_due.replace(tzinfo=timezone.utc)
+            if m.next_maintenance_due and m.next_maintenance_due.tzinfo is None
+            else m.next_maintenance_due
+        )
+        overdue = bool(next_due and next_due <= now)
+        degraded = m.health_score < health_threshold or m.failure_risk_level in ("high", "critical")
+        if overdue or degraded:
+            due_list.append(
+                {
+                    "machine_id": m.id,
+                    "machine_code": m.machine_code,
+                    "name": m.name,
+                    "health_score": m.health_score,
+                    "failure_risk_level": m.failure_risk_level,
+                    "overdue_schedule": overdue,
+                    "next_maintenance_due": next_due.isoformat() if next_due else None,
+                }
+            )
+    return {"due_count": len(due_list), "items": due_list}

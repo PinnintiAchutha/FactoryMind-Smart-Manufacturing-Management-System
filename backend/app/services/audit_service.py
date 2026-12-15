@@ -1,5 +1,6 @@
 """Audit trail service for recording security and domain events."""
 
+import json
 from typing import Any, Dict, Optional
 
 from sqlalchemy.orm import Session
@@ -19,13 +20,14 @@ def log_audit(
     ip_address: Optional[str] = None,
 ) -> AuditLog:
     """Persist an immutable audit log entry inside the current DB session."""
+    safe_details = json.loads(json.dumps(details or {}, default=str))
     entry = AuditLog(
         user_id=user_id,
         username=username,
         action=action,
         entity_type=entity_type,
         entity_id=str(entity_id) if entity_id is not None else None,
-        details=details or {},
+        details=safe_details,
         ip_address=ip_address,
     )
     db.add(entry)

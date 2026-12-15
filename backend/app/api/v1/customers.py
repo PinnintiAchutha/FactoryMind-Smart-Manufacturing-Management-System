@@ -1,7 +1,7 @@
 """Customer & Sales Order Management APIs."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -18,6 +18,7 @@ from app.schemas.customers import (
     CustomerOrderOut,
     CustomerOrderUpdate,
     CustomerOut,
+    CustomerUpdate,
 )
 from app.services.audit_service import log_audit
 
@@ -51,6 +52,33 @@ def create_customer(
     cust = Customer(**payload.model_dump())
     db.add(cust)
     log_audit(db, action="customer_created", entity_type="customer", user_id=current_user.id, username=current_user.username)
+    db.commit()
+    db.refresh(cust)
+    return cust
+
+
+@router.patch("/{customer_id}", response_model=CustomerOut)
+def update_customer(
+    customer_id: int,
+    payload: CustomerUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("customers:write")),
+):
+    cust = db.query(Customer).filter(Customer.id == customer_id).first()
+    if not cust:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+    data = payload.model_dump(exclude_unset=True)
+    for k, v in data.items():
+        setattr(cust, k, v)
+    log_audit(
+        db,
+        action="customer_updated",
+        entity_type="customer",
+        entity_id=cust.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details=data,
+    )
     db.commit()
     db.refresh(cust)
     return cust
@@ -185,3 +213,50 @@ def customer_revenue_by_tier(db: Session = Depends(get_db), _current_user: User 
         buckets[tier]["revenue_usd"] = round(buckets[tier]["revenue_usd"] + o.total_amount, 2)
 
     return {"items": sorted(buckets.values(), key=lambda x: -x["revenue_usd"])}
+
+
+@router.get("/reports/sla-risk")
+def customer_sla_and_credit_risk(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Identify overdue/at-risk customer orders and customers exceeding 85% credit utilization."""
+    now = datetime.now(timezone.utc)
+    horizon = now + timedelta(hours=48)
+    customers = db.query(Customer).all()
+    open_orders = (
+        db.query(CustomerOrder)
+        .filter(CustomerOrder.status.notin_(["delivered", "cancelled"]))
+        .all()
+    )
+
+    overdue_orders = []
+    at_risk_orders = []
+    open_exposure: dict[int, float] = {}
+    for o in open_orders:
+        open_exposure[o.customer_id] = open_exposure.get(o.customer_id, 0.0) + o.total_amount
+        due = o.delivery_due_date.replace(tzinfo=timezone.utc) if o.delivery_due_date.tzinfo is None else o.delivery_due_date
+        if due < now:
+            overdue_orders.append({"order_number": o.order_number, "customer_id": o.customer_id, "due": due.isoformat(), "amount": o.total_amount})
+        elif due <= horizon:
+            at_risk_orders.append({"order_number": o.order_number, "customer_id": o.customer_id, "due": due.isoformat(), "amount": o.total_amount})
+
+    credit_alerts = []
+    for c in customers:
+        exposure = round(open_exposure.get(c.id, 0.0), 2)
+        util_pct = round((exposure / c.credit_limit_usd) * 100.0, 2) if c.credit_limit_usd > 0 else 0.0
+        if util_pct >= 85.0:
+            credit_alerts.append(
+                {
+                    "customer_id": c.id,
+                    "customer_name": c.name,
+                    "credit_limit_usd": c.credit_limit_usd,
+                    "open_exposure_usd": exposure,
+                    "utilization_pct": util_pct,
+                }
+            )
+    return {
+        "overdue_order_count": len(overdue_orders),
+        "at_risk_48h_count": len(at_risk_orders),
+        "credit_alert_count": len(credit_alerts),
+        "overdue_orders": overdue_orders,
+        "at_risk_orders": at_risk_orders,
+        "credit_alerts": credit_alerts,
+    }

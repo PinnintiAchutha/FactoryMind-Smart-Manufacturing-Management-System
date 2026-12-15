@@ -17,6 +17,16 @@ class CustomerCreate(BaseModel):
     phone: str
     address: str = ""
     tier: str = Field(default="standard", pattern="^(strategic|enterprise|standard)$")
+    credit_limit_usd: float = Field(default=100000.0, ge=0.0)
+
+
+class CustomerUpdate(BaseModel):
+    contact_name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    phone: Optional[str] = None
+    tier: Optional[str] = Field(default=None, pattern="^(strategic|enterprise|standard)$")
+    credit_limit_usd: Optional[float] = Field(default=None, ge=0.0)
+    is_active: Optional[bool] = None
 
 
 class CustomerOut(ORMBaseModel):
@@ -29,6 +39,7 @@ class CustomerOut(ORMBaseModel):
     phone: str
     address: str
     tier: str
+    credit_limit_usd: float
     is_active: bool
 
 

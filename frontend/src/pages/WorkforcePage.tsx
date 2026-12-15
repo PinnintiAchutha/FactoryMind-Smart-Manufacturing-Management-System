@@ -16,6 +16,7 @@ export const WorkforcePage: React.FC = () => {
   const [deptPerf, setDeptPerf] = useState<any[]>([]);
   const [certs, setCerts] = useState<any[]>([]);
   const [trainingLogs, setTrainingLogs] = useState<any[]>([]);
+  const [shiftCoverage, setShiftCoverage] = useState<{ total_assignments: number; unique_operators_by_shift: Record<string, number> } | null>(null);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export const WorkforcePage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [e, s, d, a, att, dp, crts, trs] = await Promise.all([
+      const [e, s, d, a, att, dp, crts, trs, cov] = await Promise.all([
         apiRequest<Employee[]>("/workforce/employees"),
         apiRequest<ShiftSchedule[]>("/workforce/shifts"),
         apiRequest<Department[]>("/organizations/departments"),
@@ -74,6 +75,7 @@ export const WorkforcePage: React.FC = () => {
         apiRequest<{ items: any[] }>("/workforce/analytics/departments"),
         apiRequest<any[]>("/workforce/certifications").catch(() => []),
         apiRequest<any[]>("/workforce/training").catch(() => []),
+        apiRequest<any>("/workforce/shifts/coverage").catch(() => null),
       ]);
       setEmployees(e);
       setShifts(s);
@@ -83,6 +85,7 @@ export const WorkforcePage: React.FC = () => {
       setDeptPerf(dp.items || []);
       setCerts(crts || []);
       setTrainingLogs(trs || []);
+      if (cov?.unique_operators_by_shift) setShiftCoverage(cov);
       if (d.length) setEmpForm((f) => ({ ...f, department_id: d[0].id }));
       if (e.length) {
         setShiftForm((sf) => ({ ...sf, employee_id: e[0].id }));
@@ -216,7 +219,16 @@ export const WorkforcePage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div>
-          <h2 className="text-lg font-semibold mb-3">Shift Allocations</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="text-lg font-semibold">Shift Allocations</h2>
+            {shiftCoverage && (
+              <div className="flex gap-2 text-xs">
+                <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700">AM: {shiftCoverage.unique_operators_by_shift.morning || 0}</span>
+                <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700">PM: {shiftCoverage.unique_operators_by_shift.afternoon || 0}</span>
+                <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">Night: {shiftCoverage.unique_operators_by_shift.night || 0}</span>
+              </div>
+            )}
+          </div>
           <DataTable
             data={shifts}
             pageSize={6}

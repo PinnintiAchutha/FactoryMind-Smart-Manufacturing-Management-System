@@ -75,3 +75,7 @@ def test_finance_cost_centers_entries_budgets_and_profitability(client, auth_hea
     prof = client.get("/api/v1/finance/profitability", headers=headers)
     assert prof.status_code == 200
     assert len(prof.json()["items"]) >= 1
+
+    alerts = client.get("/api/v1/finance/budgets/alerts?threshold_pct=80", headers=headers)
+    assert alerts.status_code == 200
+    assert alerts.json()["alert_count"] >= 1

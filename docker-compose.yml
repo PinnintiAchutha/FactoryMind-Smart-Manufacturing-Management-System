@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: factorymind-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-factorymind}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-factorymind}
@@ -20,6 +21,7 @@ services:
     build:
       context: ./backend
     container_name: factorymind-backend
+    restart: unless-stopped
     environment:
       APP_ENV: production
       DEBUG: "false"
@@ -31,15 +33,29 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   frontend:
     build:
       context: ./frontend
     container_name: factorymind-frontend
+    restart: unless-stopped
     ports:
       - "3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:80/ || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 volumes:
   pgdata:

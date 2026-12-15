@@ -299,3 +299,47 @@ def activity_summary(
         "active_users": active_users,
         "recent_events": [AuditLogOut.model_validate(e) for e in recent_events],
     }
+
+
+@router.get("/database/stats")
+def database_table_stats(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(require_permissions("admin:read")),
+):
+    """Return live row counts across all ORM tables and active database dialect metadata."""
+    from sqlalchemy import func, select
+    from app.core.database import Base
+
+    table_counts = {}
+    for table_name, table in sorted(Base.metadata.tables.items()):
+        count = db.execute(select(func.count()).select_from(table)).scalar_one()
+        table_counts[table_name] = int(count)
+    return {
+        "dialect": db.bind.dialect.name if db.bind else "unknown",
+        "table_count": len(table_counts),
+        "total_rows": sum(table_counts.values()),
+        "tables": table_counts,
+    }
+
+
+@router.get("/audit-logs/summary")
+def audit_logs_summary(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(require_permissions("admin:read")),
+):
+    """Aggregate audit trail volume by action, entity type, and actor username."""
+    logs = db.query(AuditLog).all()
+    by_action: dict[str, int] = {}
+    by_entity: dict[str, int] = {}
+    by_actor: dict[str, int] = {}
+    for entry in logs:
+        by_action[entry.action] = by_action.get(entry.action, 0) + 1
+        by_entity[entry.entity_type] = by_entity.get(entry.entity_type, 0) + 1
+        by_actor[entry.username] = by_actor.get(entry.username, 0) + 1
+
+    return {
+        "total_events": len(logs),
+        "top_actions": sorted(by_action.items(), key=lambda x: -x[1])[:10],
+        "by_entity_type": by_entity,
+        "by_actor": by_actor,
+    }

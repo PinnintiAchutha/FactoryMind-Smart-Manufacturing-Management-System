@@ -29,9 +29,18 @@ def test_customer_order_lifecycle_and_summary(client, auth_headers):
     assert summary.status_code == 200
     assert summary.json()["total_orders"] >= 1
 
+    by_tier = client.get("/api/v1/customers/reports/by-tier", headers=headers)
+    assert by_tier.status_code == 200
+    assert len(by_tier.json()["items"]) >= 1
+    assert "revenue_usd" in by_tier.json()["items"][0]
+
 
 def test_reports_preview_csv_and_pdf_exports(client, auth_headers):
     headers = auth_headers("admin")
+    catalog = client.get("/api/v1/reports", headers=headers)
+    assert catalog.status_code == 200
+    assert len(catalog.json()["reports"]) == 6
+
     for rtype in ("production", "machines", "inventory", "quality", "workforce", "maintenance"):
         prev = client.get(f"/api/v1/reports/{rtype}", headers=headers)
         assert prev.status_code == 200
@@ -58,6 +67,10 @@ def test_notifications_and_backup_restore(client, auth_headers):
 
     prefs = client.put("/api/v1/notifications/preferences", headers=headers, json={"low_inventory_enabled": True})
     assert prefs.status_code == 200
+
+    nsum = client.get("/api/v1/notifications/summary", headers=headers)
+    assert nsum.status_code == 200
+    assert nsum.json()["total"] >= 1
 
     bkp = client.post("/api/v1/admin/backups?label=pytest", headers=headers)
     assert bkp.status_code == 201

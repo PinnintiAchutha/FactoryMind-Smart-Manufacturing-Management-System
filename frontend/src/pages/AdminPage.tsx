@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Database, Plus, RotateCcw, ShieldCheck } from "lucide-react";
 import { apiRequest } from "../api/client";
-import { DataTable, ErrorBanner, LoadingState, Modal, StatusBadge } from "../components/UI";
+import { DataTable, ErrorBanner, KpiCard, LoadingState, Modal, StatusBadge } from "../components/UI";
 import { useAuth } from "../context/AuthContext";
 import type { Factory, PaginatedResponse, User } from "../types";
 
@@ -18,6 +18,8 @@ export const AdminPage: React.FC = () => {
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [configs, setConfigs] = useState<any[]>([]);
   const [backups, setBackups] = useState<any[]>([]);
+  const [dbStats, setDbStats] = useState<any>(null);
+  const [auditSummary, setAuditSummary] = useState<any>(null);
   const [configDrafts, setConfigDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,12 +51,14 @@ export const AdminPage: React.FC = () => {
       setFactories(facs);
 
       if (canAdminRead) {
-        const [uRes, rRes, aRes, cRes, bRes] = await Promise.all([
+        const [uRes, rRes, aRes, cRes, bRes, dbRes, asRes] = await Promise.all([
           apiRequest<PaginatedResponse<User>>("/admin/users?page_size=50"),
           apiRequest<any[]>("/admin/roles"),
           apiRequest<PaginatedResponse<any>>("/admin/audit-logs?page_size=25"),
           apiRequest<any[]>("/admin/configs"),
           apiRequest<{ items: any[] }>("/admin/backups"),
+          apiRequest<any>("/admin/database/stats"),
+          apiRequest<any>("/admin/audit-logs/summary"),
         ]);
         setUsers(uRes.items);
         setRoles(rRes);
@@ -62,6 +66,8 @@ export const AdminPage: React.FC = () => {
         setConfigs(cRes);
         setConfigDrafts(Object.fromEntries(cRes.map((c) => [c.key, c.value])));
         setBackups(bRes.items);
+        setDbStats(dbRes);
+        setAuditSummary(asRes);
         if (rRes.length) setUserForm((f) => ({ ...f, role_id: rRes[rRes.length - 1].id }));
       }
     } catch (err: any) {
@@ -147,6 +153,16 @@ export const AdminPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* System Governance KPIs */}
+      {canAdminRead && dbStats && (
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <KpiCard label="Registered Plants" value={factories.length} accent="blue" />
+          <KpiCard label="ORM Tables" value={dbStats.table_count} sublabel={`Engine: ${dbStats.dialect}`} accent="emerald" />
+          <KpiCard label="Total DB Rows" value={dbStats.total_rows.toLocaleString()} accent="blue" />
+          <KpiCard label="Audit Events" value={auditSummary?.total_events || auditLogs.length} accent="amber" />
+        </div>
+      )}
 
       {/* Multi-factory table */}
       <div>

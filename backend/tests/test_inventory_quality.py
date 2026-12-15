@@ -60,6 +60,21 @@ def test_inventory_movements_and_purchase_order_receive(client, auth_headers):
     assert val.status_code == 200
     assert val.json()["total_valuation_usd"] > 0
 
+    scorecards = client.get("/api/v1/inventory/suppliers/scorecards", headers=headers)
+    assert scorecards.status_code == 200
+    assert len(scorecards.json()["items"]) >= 2
+    assert "tier" in scorecards.json()["items"][0]
+
+    low_alerts = client.get("/api/v1/inventory/alerts/low-stock", headers=headers)
+    assert low_alerts.status_code == 200
+    assert "alert_count" in low_alerts.json()
+    assert "items" in low_alerts.json()
+
+    wh_sum = client.get("/api/v1/inventory/warehouses/summary", headers=headers)
+    assert wh_sum.status_code == 200
+    assert len(wh_sum.json()["items"]) >= 2
+    assert "valuation_usd" in wh_sum.json()["items"][0]
+
 
 def test_quality_inspection_defect_capa_and_traceability(client, auth_headers):
     headers = auth_headers("qc_mgr")

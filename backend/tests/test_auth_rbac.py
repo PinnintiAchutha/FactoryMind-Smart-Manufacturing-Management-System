@@ -71,6 +71,16 @@ def test_rbac_enforcement_across_roles(client, auth_headers):
     assert client.get("/api/v1/admin/audit-logs", headers=admin_headers).status_code == 200
     assert client.get("/api/v1/admin/configs", headers=admin_headers).status_code == 200
 
+    perms = client.get("/api/v1/auth/permissions", headers=admin_headers)
+    assert perms.status_code == 200
+    assert perms.json()["is_super_admin"] is True
+    assert "admin:write" in perms.json()["permissions"]
+
+    op_perms = client.get("/api/v1/auth/permissions", headers=op_headers)
+    assert op_perms.status_code == 200
+    assert op_perms.json()["is_super_admin"] is False
+    assert op_perms.json()["permissions"] == []
+
 
 def test_admin_user_and_config_management(client, auth_headers):
     headers = auth_headers("admin")
@@ -98,3 +108,7 @@ def test_admin_user_and_config_management(client, auth_headers):
     cfg = client.put("/api/v1/admin/configs/oee.target_pct", headers=headers, json={"value": "87.5"})
     assert cfg.status_code == 200
     assert cfg.json()["value"] == "87.5"
+
+    asum = client.get("/api/v1/admin/audit-logs/summary", headers=headers)
+    assert asum.status_code == 200
+    assert asum.json()["total_events"] >= 1

@@ -256,6 +256,36 @@ def delete_production_order(
     return StatusMessage(message=f"Production order {num} deleted")
 
 
+@router.get("/orders/{order_id}/timeline")
+def get_order_timeline(
+    order_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return execution timeline, attainment percentage, machine schedules, and batches for an order."""
+    order = (
+        db.query(ProductionOrder)
+        .options(
+            joinedload(ProductionOrder.product),
+            joinedload(ProductionOrder.factory),
+            joinedload(ProductionOrder.schedules),
+            joinedload(ProductionOrder.batches),
+        )
+        .filter(ProductionOrder.id == order_id)
+        .first()
+    )
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Production order not found")
+
+    attainment_pct = round((order.completed_quantity / order.target_quantity) * 100.0, 2) if order.target_quantity else 0.0
+    return {
+        "order": _serialize_order(order),
+        "attainment_pct": attainment_pct,
+        "schedules": [ProductionScheduleOut.model_validate(s) for s in order.schedules],
+        "batches": [ProductionBatchOut.model_validate(b) for b in order.batches],
+    }
+
+
 @router.get("/schedules", response_model=List[ProductionScheduleOut])
 def list_schedules(
     production_order_id: Optional[int] = None,
@@ -474,3 +504,46 @@ async def import_orders_csv(
     )
     db.commit()
     return {"imported_count": created, "errors": errors}
+
+
+@router.get("/analytics/scrap")
+def get_production_scrap_analytics(
+    factory_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Aggregate production scrap rate, financial scrap loss, and top scrap orders."""
+    q = db.query(ProductionOrder).options(joinedload(ProductionOrder.product))
+    if factory_id:
+        q = q.filter(ProductionOrder.factory_id == factory_id)
+    orders = q.all()
+
+    total_produced = sum(o.completed_quantity for o in orders)
+    total_scrap = sum(o.scrap_quantity for o in orders)
+    denom = total_produced + total_scrap
+    scrap_rate_pct = round((total_scrap / denom) * 100.0, 2) if denom > 0 else 0.0
+
+    order_rows = []
+    total_scrap_cost = 0.0
+    for o in orders:
+        unit_cost = o.product.unit_cost if o.product else 0.0
+        cost = round(o.scrap_quantity * unit_cost, 2)
+        total_scrap_cost += cost
+        if o.scrap_quantity > 0:
+            order_rows.append(
+                {
+                    "order_number": o.order_number,
+                    "product_name": o.product.name if o.product else f"#{o.product_id}",
+                    "completed_quantity": o.completed_quantity,
+                    "scrap_quantity": o.scrap_quantity,
+                    "scrap_cost_usd": cost,
+                }
+            )
+    order_rows.sort(key=lambda r: -r["scrap_cost_usd"])
+    return {
+        "total_completed_units": total_produced,
+        "total_scrap_units": total_scrap,
+        "scrap_rate_pct": scrap_rate_pct,
+        "total_scrap_cost_usd": round(total_scrap_cost, 2),
+        "top_scrap_orders": order_rows[:10],
+    }

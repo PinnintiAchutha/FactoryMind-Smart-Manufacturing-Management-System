@@ -64,6 +64,17 @@ def test_production_order_schedule_batch_and_capacity(client, auth_headers):
     assert csv_exp.status_code == 200
     assert "Order Number" in csv_exp.text
 
+    timeline = client.get(f"/api/v1/production/orders/{oid}/timeline", headers=headers)
+    assert timeline.status_code == 200
+    assert timeline.json()["attainment_pct"] == 100.0
+    assert len(timeline.json()["schedules"]) == 1
+    assert len(timeline.json()["batches"]) == 1
+
+    scrap = client.get("/api/v1/production/analytics/scrap", headers=headers)
+    assert scrap.status_code == 200
+    assert scrap.json()["total_scrap_units"] >= 3
+    assert scrap.json()["total_scrap_cost_usd"] >= 0
+
 
 def test_machine_telemetry_downtime_and_maintenance_cycle(client, auth_headers):
     headers = auth_headers("maint_eng")
@@ -137,3 +148,19 @@ def test_machine_telemetry_downtime_and_maintenance_cycle(client, auth_headers):
     m_after = client.get(f"/api/v1/machines/{mid}", headers=headers).json()
     assert m_after["status"] == "running"
     assert m_after["failure_risk_level"] == "low"
+
+    ranking = client.get("/api/v1/machines/analytics/health-ranking", headers=headers)
+    assert ranking.status_code == 200
+    items = ranking.json()["items"]
+    assert len(items) >= 2
+    assert items[0]["health_score"] <= items[-1]["health_score"]
+
+    mcosts = client.get("/api/v1/maintenance/analytics/costs", headers=headers)
+    assert mcosts.status_code == 200
+    assert mcosts.json()["total_tickets"] >= 1
+    assert "predictive" in mcosts.json()["by_type"]
+
+    anomalies = client.get("/api/v1/machines/sensors/anomalies", headers=headers)
+    assert anomalies.status_code == 200
+    assert len(anomalies.json()) >= 1
+    assert all(r["anomaly_flag"] is True for r in anomalies.json())

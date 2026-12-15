@@ -17,3 +17,45 @@
 - **Verification & Hardening**: Fixed composite primary-key handling during JSON backup restoration (`role_permissions`), aligned CSV import response keys, expanded backend enterprise workflow & edge-case tests, and expanded frontend component/page Vitest tests.
 - **Milestone 1 — BOM & MRP Planning Engine (`feat/bom-mrp-engine`, PR #1 merged)**: Added `BillOfMaterials`, `BOMItem`, `MRPRun`, and `MRPRecommendation` models, gross-to-net MRP explosion & unit costing service, `/api/v1/mrp/*` REST endpoints with PO conversion, seeded product BOMs, dedicated `MrpPage` React UI, and backend/frontend tests.
 - **Milestone 2 — Financial Management & Cost Accounting (`feat/financial-costing-management`)**: Added `CostCenter`, `ManufacturingCostEntry`, and `ProductionBudget` models, financial summary & order profitability service, `/api/v1/finance/*` REST APIs, seeded cost centers/budgets/ledger entries, `FinancePage` UI, and automated tests.
+- **Milestone 3 — Incremental PR Workflow on `FactoryMind-Smart-Manufacturing-Management-System`**:
+  - **PR #1 (`feat/spc-quality-analytics`)**: Added `GET /api/v1/quality/spc` (3-sigma control limits, Cpk capability estimate, Pareto defect rankings) + `test_quality_spc.py`.
+  - **PR #2 (`feat/database-indexes-stats`)**: Added composite indexes on `stock_movements` & `maintenance_records` and `GET /api/v1/admin/database/stats` + `test_database_stats.py`.
+  - **PR #3 (`feat/supplier-scorecard-analytics`)**: Added `GET /api/v1/inventory/suppliers/scorecards` + test coverage.
+  - **PR #4 (`feat/workforce-shift-coverage`)**: Added `GET /api/v1/workforce/shifts/coverage` + test coverage.
+  - **PR #5 (`feat/plant-health-matrix`)**: Added `compute_plant_health_matrix()` and `GET /api/v1/dashboard/health-matrix` + test coverage.
+  - **PR #6 (`docs/api-and-progress-sync`)**: Synced `API_DOCUMENTATION.md` and `DEVELOPMENT_PROGRESS.md` with verified endpoints and PR history.
+- **Milestone 4 — Batch 2 Feature PRs (`PR #7` – `PR #16`, all merged & closed on GitHub)**:
+  - **PR #7 (`feat/auth-role-permission-audit`)**: `GET /api/v1/auth/permissions` effective role & permission audit endpoint.
+  - **PR #8 (`feat/organizations-factory-summary`)**: `GET /api/v1/organizations/factories/{factory_id}/summary` plant operational overview.
+  - **PR #9 (`feat/production-order-progress-timeline`)**: `GET /api/v1/production/orders/{order_id}/timeline` order attainment & batch/schedule timeline.
+  - **PR #10 (`feat/machines-health-ranking`)**: `GET /api/v1/machines/analytics/health-ranking` equipment health leaderboard & anomaly count.
+  - **PR #11 (`feat/maintenance-cost-analytics`)**: `GET /api/v1/maintenance/analytics/costs` maintenance cost & downtime breakdown by category.
+  - **PR #12 (`feat/inventory-low-stock-forecast`)**: `GET /api/v1/inventory/alerts/low-stock` prioritized low-stock replenishment alerts.
+  - **PR #13 (`feat/quality-defect-root-causes`)**: `GET /api/v1/quality/defects/root-causes` severity, disposition & CAPA coverage breakdown.
+  - **PR #14 (`feat/workforce-department-productivity`)**: `GET /api/v1/workforce/analytics/departments` department headcount, output & target efficiency check.
+  - **PR #15 (`feat/customers-tier-revenue`)**: `GET /api/v1/customers/reports/by-tier` customer order volume & revenue by tier.
+  - **PR #16 (`feat/ml-feature-importance`)**: `GET /api/v1/ml/models/{model_key}/features` Scikit-learn feature importance & validated metrics explainability.
+- **Milestone 5 — Batch 3 Feature PRs (`PR #17` – `PR #27`, all merged & closed on GitHub)**:
+  - **PR #17 (`docs/batch2-api-progress`)**: Documented Batch 2 endpoints and PR tracking.
+  - **PR #18 (`feat/notifications-summary-breakdown`)**: `GET /api/v1/notifications/summary` alert totals by category & severity.
+  - **PR #19 (`feat/admin-audit-summary`)**: `GET /api/v1/admin/audit-logs/summary` top actions, actors, and entity distribution.
+  - **PR #20 (`feat/reports-catalog-metadata`)**: `GET /api/v1/reports` report catalog & export URL discovery.
+  - **PR #21 (`feat/mrp-run-detail-endpoint`)**: `GET /api/v1/mrp/runs/{run_id}` single MRP run detail lookup.
+  - **PR #22 (`feat/finance-budget-alerts`)**: `GET /api/v1/finance/budgets/alerts` configurable budget threshold overrun alerts.
+  - **PR #23 (`feat/machines-sensor-anomalies`)**: `GET /api/v1/machines/sensors/anomalies` fleet-wide anomalous sensor telemetry feed.
+  - **PR #24 (`feat/production-scrap-analytics`)**: `GET /api/v1/production/analytics/scrap` scrap rate % and financial loss analytics.
+  - **PR #25 (`feat/inventory-warehouse-utilization`)**: `GET /api/v1/inventory/warehouses/summary` per-warehouse SKU, stock, and valuation summary.
+  - **PR #26 (`feat/security-password-policy`)**: Enforced enterprise password complexity policy (`validate_password_strength`) on registration and password changes.
+  - **PR #27 (`feat/frontend-quality-spc-panel`)**: Integrated SPC capability metrics and Pareto defect breakdown chart into `QualityPage.tsx`.
+- **Milestone 6 — Batch 4 Frontend, Deployment & ML Dataset Validation (`PR #28` – `PR #38`, all merged & closed on GitHub)**:
+  - **PR #28 (`docs/batch3-api-progress`)**: Documented Batch 3 endpoints and verified full test suite pass across backend & frontend.
+  - **PR #29 (`feat/frontend-workforce-dept-chart`)**: Integrated department productivity vs. target chart into `WorkforcePage.tsx`.
+  - **PR #30 (`feat/frontend-admin-db-stats`)**: Integrated database table row statistics and audit activity KPI strip into `AdminPage.tsx`.
+  - **PR #31 (`feat/frontend-inventory-scorecards`)**: Integrated supplier reliability scorecards panel into `InventoryPage.tsx`.
+  - **PR #32 (`feat/frontend-machines-anomalies`)**: Integrated maintenance cost KPIs and anomalous sensor feed into `MachinesPage.tsx`.
+  - **PR #33 (`feat/frontend-production-scrap`)**: Integrated production scrap rate and financial loss analytics into `ProductionPage.tsx`.
+  - **PR #34 (`feat/frontend-ml-feature-importance`)**: Integrated Scikit-learn model feature importance explainability chart into `IntelligencePage.tsx`.
+  - **PR #35 (`feat/frontend-customers-tier-chart`)**: Integrated revenue by customer tier bar chart into `CustomersPage.tsx`.
+  - **PR #36 (`feat/frontend-notifications-summary`)**: Integrated notification summary KPI cards (`Total`, `Unread`, `Critical`, `Categories`) into `NotificationsPage.tsx`.
+  - **PR #37 (`feat/deployment-healthcheck-compose`)**: Added Docker `HEALTHCHECK` probes and `restart: unless-stopped` policies with validation tests.
+  - **PR #38 (`feat/ml-dataset-validation-tests`)**: Added dataset schema, bounds, class-balance, and fixed-seed reproducibility tests across all 6 ML CSV generators.

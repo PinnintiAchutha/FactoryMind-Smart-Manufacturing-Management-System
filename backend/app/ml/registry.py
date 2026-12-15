@@ -161,3 +161,28 @@ def predict_with_model(model_key: str, inputs: Dict[str, Any], db: Session) -> D
         }
 
     return response
+
+
+def get_model_feature_importance(model_key: str, db: Session) -> Dict[str, Any]:
+    """Return sorted feature importance scores for a trained Scikit-learn model."""
+    bundle = load_model_bundle(model_key, db)
+    features: List[str] = bundle["features"]
+    pipe = bundle["pipeline"]
+
+    estimator = pipe.named_steps.get("clf") or pipe.named_steps.get("reg") or pipe.steps[-1][1]
+    if hasattr(estimator, "feature_importances_"):
+        raw_weights = [float(v) for v in estimator.feature_importances_]
+    else:
+        raw_weights = [1.0 / len(features) for _ in features]
+
+    ranked = sorted(
+        [{"feature": f, "importance": round(w, 4)} for f, w in zip(features, raw_weights)],
+        key=lambda item: -item["importance"],
+    )
+    return {
+        "model_key": model_key,
+        "feature_count": len(features),
+        "has_native_importance": hasattr(estimator, "feature_importances_"),
+        "features": ranked,
+        "validated_test_metrics": bundle["metrics"],
+    }

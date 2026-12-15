@@ -8,7 +8,10 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_current_user, require_permissions
 from app.models.auth import User
-from app.models.organization import Department, Factory
+from app.models.inventory import Warehouse
+from app.models.machines import Machine
+from app.models.organization import Department, Employee, Factory
+from app.models.production import ProductionOrder
 from app.schemas.organizations import (
     DepartmentCreate,
     DepartmentOut,
@@ -121,6 +124,41 @@ def create_department(
     return dept
 
 
+@router.get("/factories/{factory_id}/summary")
+def get_factory_summary(
+    factory_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return operational overview for a single manufacturing plant."""
+    factory = db.query(Factory).filter(Factory.id == factory_id).first()
+    if not factory:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Factory not found")
+    depts = db.query(Department).filter(Department.factory_id == factory_id).all()
+    dept_ids = [d.id for d in depts]
+    employees = db.query(Employee).filter(Employee.department_id.in_(dept_ids)).count() if dept_ids else 0
+    machines = db.query(Machine).filter(Machine.factory_id == factory_id).all()
+    warehouses = db.query(Warehouse).filter(Warehouse.factory_id == factory_id).count()
+    active_orders = (
+        db.query(ProductionOrder)
+        .filter(ProductionOrder.factory_id == factory_id, ProductionOrder.status.in_(["planned", "scheduled", "in_progress"]))
+        .count()
+    )
+    return {
+        "factory_id": factory.id,
+        "code": factory.code,
+        "name": factory.name,
+        "location": factory.location,
+        "daily_capacity_units": factory.daily_capacity_units,
+        "department_count": len(depts),
+        "employee_count": employees,
+        "machine_count": len(machines),
+        "avg_machine_health": round(sum(m.health_score for m in machines) / len(machines), 2) if machines else 100.0,
+        "warehouse_count": warehouses,
+        "active_production_orders": active_orders,
+    }
+
+
 @router.patch("/departments/{dept_id}", response_model=DepartmentOut)
 def update_department(
     dept_id: int,
@@ -136,3 +174,38 @@ def update_department(
     db.commit()
     db.refresh(dept)
     return dept
+
+
+@router.get("/factories/{factory_id}/summary")
+def get_factory_summary(
+    factory_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return operational overview for a single manufacturing plant."""
+    factory = db.query(Factory).filter(Factory.id == factory_id).first()
+    if not factory:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Factory not found")
+    depts = db.query(Department).filter(Department.factory_id == factory_id).all()
+    dept_ids = [d.id for d in depts]
+    employees = db.query(Employee).filter(Employee.department_id.in_(dept_ids)).count() if dept_ids else 0
+    machines = db.query(Machine).filter(Machine.factory_id == factory_id).all()
+    warehouses = db.query(Warehouse).filter(Warehouse.factory_id == factory_id).count()
+    active_orders = (
+        db.query(ProductionOrder)
+        .filter(ProductionOrder.factory_id == factory_id, ProductionOrder.status.in_(["planned", "scheduled", "in_progress"]))
+        .count()
+    )
+    return {
+        "factory_id": factory.id,
+        "code": factory.code,
+        "name": factory.name,
+        "location": factory.location,
+        "daily_capacity_units": factory.daily_capacity_units,
+        "department_count": len(depts),
+        "employee_count": employees,
+        "machine_count": len(machines),
+        "avg_machine_health": round(sum(m.health_score for m in machines) / len(machines), 2) if machines else 100.0,
+        "warehouse_count": warehouses,
+        "active_production_orders": active_orders,
+    }

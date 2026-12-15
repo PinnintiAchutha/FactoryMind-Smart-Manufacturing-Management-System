@@ -11,7 +11,7 @@ from app.models.auth import User
 from app.models.intelligence import Notification
 from app.models.machines import Machine
 from app.models.production import ProductionOrder
-from app.services.analytics_service import compute_dashboard_summary, identify_bottlenecks
+from app.services.analytics_service import compute_dashboard_summary, compute_plant_health_matrix, identify_bottlenecks
 
 router = APIRouter(prefix="/dashboard", tags=["Manufacturing Dashboard"])
 
@@ -67,3 +67,12 @@ def get_bottlenecks(
 ):
     """Return real-time operational bottlenecks and recommendations."""
     return identify_bottlenecks(db)
+
+
+@router.get("/health-matrix")
+def get_plant_health_matrix(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return multi-factory operational readiness and maintenance pressure matrix."""
+    return compute_plant_health_matrix(db)

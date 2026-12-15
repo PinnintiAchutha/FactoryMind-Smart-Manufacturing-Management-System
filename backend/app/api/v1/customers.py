@@ -164,3 +164,24 @@ def customer_reports_summary(db: Session = Depends(get_db), _current_user: User 
         "total_revenue_usd": round(sum(o.total_amount for o in orders if o.status != "cancelled"), 2),
         "on_time_delivery_pct": round((on_time / len(delivered)) * 100.0, 2) if delivered else 100.0,
     }
+
+
+@router.get("/reports/by-tier")
+def customer_revenue_by_tier(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Aggregate customer accounts, active order counts, and revenue by customer tier."""
+    customers = db.query(Customer).all()
+    orders = db.query(CustomerOrder).filter(CustomerOrder.status != "cancelled").all()
+    cust_tier = {c.id: c.tier for c in customers}
+
+    buckets: dict[str, dict] = {}
+    for c in customers:
+        buckets.setdefault(c.tier, {"tier": c.tier, "customer_count": 0, "order_count": 0, "revenue_usd": 0.0})
+        buckets[c.tier]["customer_count"] += 1
+
+    for o in orders:
+        tier = cust_tier.get(o.customer_id, "standard")
+        buckets.setdefault(tier, {"tier": tier, "customer_count": 0, "order_count": 0, "revenue_usd": 0.0})
+        buckets[tier]["order_count"] += 1
+        buckets[tier]["revenue_usd"] = round(buckets[tier]["revenue_usd"] + o.total_amount, 2)
+
+    return {"items": sorted(buckets.values(), key=lambda x: -x["revenue_usd"])}

@@ -89,3 +89,27 @@ def update_preferences(
     db.commit()
     db.refresh(pref)
     return pref
+
+
+@router.get("/summary")
+def notifications_summary(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Return unread and total notification counts grouped by category and severity."""
+    items = (
+        db.query(Notification)
+        .filter((Notification.user_id.is_(None)) | (Notification.user_id == current_user.id))
+        .all()
+    )
+    by_category: dict[str, int] = {}
+    by_severity: dict[str, int] = {}
+    unread = 0
+    for n in items:
+        if not n.is_read:
+            unread += 1
+        by_category[n.category] = by_category.get(n.category, 0) + 1
+        by_severity[n.severity] = by_severity.get(n.severity, 0) + 1
+    return {
+        "total": len(items),
+        "unread": unread,
+        "by_category": by_category,
+        "by_severity": by_severity,
+    }

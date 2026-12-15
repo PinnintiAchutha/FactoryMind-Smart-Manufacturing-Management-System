@@ -13,6 +13,7 @@ from app.core.security import (
     get_current_user,
     get_user_permissions,
     hash_password,
+    validate_password_strength,
     verify_password,
 )
 from app.models.auth import Role, User
@@ -82,6 +83,7 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     """Register a new standard employee account."""
+    validate_password_strength(payload.password)
     existing = db.query(User).filter((User.username == payload.username) | (User.email == payload.email)).first()
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Username or email already exists")
@@ -144,6 +146,19 @@ def get_me(current_user: User = Depends(get_current_user)):
     return _serialize_user(current_user)
 
 
+@router.get("/permissions")
+def get_my_permissions(current_user: User = Depends(get_current_user)):
+    """Return effective role metadata and sorted permission codes for the active user."""
+    role_name = current_user.role.name if current_user.role else "employee"
+    return {
+        "username": current_user.username,
+        "role_name": role_name,
+        "role_display_name": current_user.role.display_name if current_user.role else "Employee",
+        "is_super_admin": role_name == "super_admin",
+        "permissions": get_user_permissions(current_user),
+    }
+
+
 @router.post("/change-password", response_model=StatusMessage)
 def change_password(
     payload: PasswordChangeRequest,
@@ -153,6 +168,7 @@ def change_password(
     """Change the authenticated user's password."""
     if not verify_password(payload.current_password, current_user.hashed_password):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+    validate_password_strength(payload.new_password)
     current_user.hashed_password = hash_password(payload.new_password)
     log_audit(
         db,

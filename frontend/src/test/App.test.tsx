@@ -4,10 +4,18 @@ import App from "../App";
 import { DataTable, KpiCard, StatusBadge } from "../components/UI";
 import { AuthProvider } from "../context/AuthContext";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
+import { AdminPage } from "../pages/AdminPage";
+import { CustomersPage } from "../pages/CustomersPage";
 import { FinancePage } from "../pages/FinancePage";
+import { InventoryPage } from "../pages/InventoryPage";
+import { MachinesPage } from "../pages/MachinesPage";
+import { ProductionPage } from "../pages/ProductionPage";
 import { IntelligencePage } from "../pages/IntelligencePage";
 import { MrpPage } from "../pages/MrpPage";
+import { NotificationsPage } from "../pages/NotificationsPage";
+import { QualityPage } from "../pages/QualityPage";
 import { ReportsPage } from "../pages/ReportsPage";
+import { WorkforcePage } from "../pages/WorkforcePage";
 
 const ThemeProbe = () => {
   const { theme, toggleTheme } = useTheme();
@@ -103,6 +111,9 @@ describe("FactoryMind Frontend Components & Pages", () => {
   it("renders IntelligencePage and runs a local ML prediction", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
       const u = String(url);
+      if (u.includes("/ml/models/machine_failure/features")) {
+        return new Response(JSON.stringify({ model_key: "machine_failure", features: [{ feature: "temperature_c", importance: 0.42 }] }), { status: 200 });
+      }
       if (u.includes("/ml/models")) {
         return new Response(
           JSON.stringify([
@@ -260,5 +271,206 @@ describe("FactoryMind Frontend Components & Pages", () => {
     );
     await waitFor(() => expect(screen.getByText(/Financial Management & Cost Accounting/i)).toBeInTheDocument());
     expect(screen.getByText(/PO-2026-001/i)).toBeInTheDocument();
+  });
+
+  it("renders QualityPage with SPC capability and Pareto chart", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/quality/summary")) {
+        return new Response(JSON.stringify({ total_inspections: 2, overall_pass_rate_pct: 94.5, avg_quality_score: 90.0, total_rejected_units: 11 }), { status: 200 });
+      }
+      if (u.includes("/quality/spc")) {
+        return new Response(
+          JSON.stringify({
+            sample_count: 2,
+            mean_score_pct: 90.0,
+            ucl_pct: 100.0,
+            lcl_pct: 66.0,
+            cpk_estimate: 0.417,
+            out_of_control_count: 0,
+            pareto_defects: [{ defect_type: "dimensional", quantity: 9, share_pct: 100 }],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <QualityPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Statistical Process Control \(SPC\) Capability/i)).toBeInTheDocument());
+    expect(screen.getByText(/Pareto Defect Breakdown/i)).toBeInTheDocument();
+  });
+
+  it("renders WorkforcePage with skill coverage and department productivity", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/workforce/analytics/departments")) {
+        return new Response(JSON.stringify({ items: [{ department_id: 1, code: "CNC", name: "CNC Machining", headcount: 2, avg_productivity_score: 94, target_efficiency_pct: 90, meets_target: true }] }), { status: 200 });
+      }
+      if (u.includes("/workforce/analytics")) {
+        return new Response(JSON.stringify({ total_employees: 2, avg_productivity_score: 94, attendance_rate_pct: 100, total_overtime_hours: 1, skill_distribution: { PLC: 2 } }), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <WorkforcePage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Department Productivity vs Target/i)).toBeInTheDocument());
+  });
+
+  it("renders AdminPage with plant registry and governance shell", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      if (String(url).includes("/organizations/factories")) {
+        return new Response(JSON.stringify([{ id: 1, code: "FAC-1", name: "Pune Plant", location: "Pune", country: "India", timezone: "UTC", daily_capacity_units: 5000, is_active: true }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <AdminPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Registered Manufacturing Plants/i)).toBeInTheDocument());
+    expect(screen.getByText("FAC-1")).toBeInTheDocument();
+  });
+
+  it("renders InventoryPage with valuation and supplier scorecards", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/inventory/valuation")) {
+        return new Response(JSON.stringify({ total_valuation_usd: 42500, by_warehouse: { Pune: 42500 } }), { status: 200 });
+      }
+      if (u.includes("/inventory/suppliers/scorecards")) {
+        return new Response(JSON.stringify({ items: [{ supplier_id: 1, code: "SUP-1", name: "Apex Alloys", reliability_score: 96.5, lead_time_days: 5, tier: "preferred", total_spend_usd: 4800 }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <InventoryPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Supplier Reliability Scorecards/i)).toBeInTheDocument());
+    expect(screen.getByText("Apex Alloys")).toBeInTheDocument();
+  });
+
+  it("renders MachinesPage with maintenance cost KPIs and anomaly count", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/machines/sensors/anomalies")) {
+        return new Response(JSON.stringify([{ id: 1, machine_id: 1, temperature_c: 98, vibration_mm_s: 7.5, pressure_bar: 9, rpm: 1500, power_kw: 25, anomaly_flag: true, recorded_at: new Date().toISOString() }]), { status: 200 });
+      }
+      if (u.includes("/maintenance/analytics/costs")) {
+        return new Response(JSON.stringify({ total_tickets: 3, open_tickets: 1, total_cost_usd: 1450, by_type: {} }), { status: 200 });
+      }
+      if (u.includes("/maintenance/recommendations")) {
+        return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      }
+      if (u.includes("/machines") && !u.includes("/sensors") && !u.includes("/downtime")) {
+        return new Response(JSON.stringify([{ id: 1, machine_code: "MC-01", name: "CNC 5-Axis", machine_type: "CNC", status: "running", utilization_pct: 85, health_score: 91, failure_risk_level: "low", operating_hours: 1200, factory_id: 1, department_id: 1 }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <MachinesPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Maintenance Spend/i)).toBeInTheDocument());
+    expect(screen.getByText("$1,450")).toBeInTheDocument();
+  });
+
+  it("renders ProductionPage with scrap analytics KPI strip", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/production/orders")) {
+        return new Response(JSON.stringify({ items: [{ id: 1, order_number: "PO-001", product_id: 1, factory_id: 1, target_quantity: 500, completed_quantity: 420, scrap_quantity: 8, priority: "high", status: "in_progress", due_date: new Date().toISOString(), product_name: "Hydraulic Spindle", factory_name: "Pune" }], total: 1, page: 1, page_size: 100, total_pages: 1 }), { status: 200 });
+      }
+      if (u.includes("/production/analytics/scrap")) {
+        return new Response(JSON.stringify({ total_completed_units: 1200, total_scrap_units: 24, scrap_rate_pct: 1.96, total_scrap_cost_usd: 1560, top_scrap_orders: [] }), { status: 200 });
+      }
+      if (u.includes("/production/capacity")) {
+        return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <ProductionPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Scrap Cost Impact/i)).toBeInTheDocument());
+    expect(screen.getByText("$1,560")).toBeInTheDocument();
+  });
+
+  it("renders CustomersPage with revenue by customer tier chart", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/customers/reports/summary")) {
+        return new Response(JSON.stringify({ total_customers: 4, total_orders: 9, total_revenue_usd: 82000, on_time_delivery_pct: 96.5 }), { status: 200 });
+      }
+      if (u.includes("/customers/reports/by-tier")) {
+        return new Response(JSON.stringify({ items: [{ tier: "enterprise", customer_count: 2, order_count: 5, revenue_usd: 58000 }, { tier: "standard", customer_count: 2, order_count: 4, revenue_usd: 24000 }] }), { status: 200 });
+      }
+      if (u.includes("/customers/orders")) {
+        return new Response(JSON.stringify([{ id: 1, order_number: "CO-101", customer_id: 1, product_id: 1, quantity: 20, total_amount: 12000, priority: "high", status: "confirmed", delivery_due_date: new Date().toISOString() }]), { status: 200 });
+      }
+      if (u.includes("/customers")) {
+        return new Response(JSON.stringify([{ id: 1, customer_code: "CUS-01", name: "OmniMech Industries", industry: "Automotive", contact_name: "A. Rao", email: "arao@omnimech.example", tier: "enterprise" }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <CustomersPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Revenue by Customer Tier/i)).toBeInTheDocument());
+    expect(screen.getByText("OmniMech Industries")).toBeInTheDocument();
+  });
+
+  it("renders NotificationsPage with alert summary KPI cards", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/notifications/summary")) {
+        return new Response(
+          JSON.stringify({
+            total: 12,
+            unread: 4,
+            by_category: { low_stock: 5, machine_risk: 4, quality_failure: 3 },
+            by_severity: { critical: 2, warning: 6, info: 4 },
+          }),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/notifications/preferences")) {
+        return new Response(JSON.stringify({ low_stock_alerts: true, maintenance_alerts: true, quality_alerts: true, delay_alerts: true }), { status: 200 });
+      }
+      if (u.includes("/notifications")) {
+        return new Response(JSON.stringify([{ id: 1, title: "Low Aluminum Stock", message: "MAT-AL6061 below safety threshold", category: "low_stock", severity: "critical", is_read: false, created_at: new Date().toISOString() }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <NotificationsPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Total Alerts/i)).toBeInTheDocument());
+    expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByText(/Low Aluminum Stock/i)).toBeInTheDocument();
   });
 });

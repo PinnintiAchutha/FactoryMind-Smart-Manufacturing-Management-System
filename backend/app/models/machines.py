@@ -78,6 +78,7 @@ class MaintenanceRecord(Base, TimestampMixin):
     """Preventive, predictive, or corrective machine maintenance ticket."""
 
     __tablename__ = "maintenance_records"
+    __table_args__ = (Index("ix_maint_machine_status", "machine_id", "status"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     machine_id: Mapped[int] = mapped_column(

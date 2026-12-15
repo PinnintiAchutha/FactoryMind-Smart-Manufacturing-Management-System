@@ -44,6 +44,18 @@ def list_inspections(
     return query.order_by(QualityInspection.inspected_at.desc()).all()
 
 
+@router.get("/inspections/{inspection_id}", response_model=QualityInspectionOut)
+def get_inspection_detail(
+    inspection_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    inspection = db.query(QualityInspection).filter(QualityInspection.id == inspection_id).first()
+    if not inspection:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quality inspection not found")
+    return inspection
+
+
 @router.post("/inspections", response_model=QualityInspectionOut, status_code=status.HTTP_201_CREATED)
 def create_inspection(
     payload: QualityInspectionCreate,

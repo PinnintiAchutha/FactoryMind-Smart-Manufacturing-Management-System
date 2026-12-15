@@ -14,6 +14,7 @@ export const CustomersPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [summary, setSummary] = useState<any>(null);
   const [tierMetrics, setTierMetrics] = useState<{ tier: string; customer_count: number; order_count: number; revenue_usd: number }[]>([]);
+  const [slaRisk, setSlaRisk] = useState<{ overdue_order_count: number; at_risk_48h_count: number; credit_alert_count: number; credit_alerts: any[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showOrderModal, setShowOrderModal] = useState(false);
@@ -42,18 +43,20 @@ export const CustomersPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [c, o, p, s, t] = await Promise.all([
+      const [c, o, p, s, t, sla] = await Promise.all([
         apiRequest<Customer[]>("/customers"),
         apiRequest<CustomerOrder[]>("/customers/orders"),
         apiRequest<Product[]>("/production/products"),
         apiRequest<any>("/customers/reports/summary"),
         apiRequest<{ items: { tier: string; customer_count: number; order_count: number; revenue_usd: number }[] }>("/customers/reports/by-tier").catch(() => ({ items: [] })),
+        apiRequest<any>("/customers/reports/sla-risk").catch(() => null),
       ]);
       setCustomers(c);
       setOrders(o);
       setProducts(p);
       setSummary(s);
       setTierMetrics(t.items || []);
+      if (sla && typeof sla.overdue_order_count === "number") setSlaRisk(sla);
       if (c.length) setOrderForm((f) => ({ ...f, customer_id: c[0].id }));
       if (p.length) setOrderForm((f) => ({ ...f, product_id: p[0].id }));
     } catch (err: any) {
@@ -135,6 +138,35 @@ export const CustomersPage: React.FC = () => {
             color: t.tier === "enterprise" ? "bg-indigo-600" : t.tier === "strategic" ? "bg-emerald-600" : "bg-blue-600",
           }))}
         />
+      )}
+
+      {slaRisk && (
+        <div className="card-surface p-5 space-y-3">
+          <h3 className="text-sm font-semibold">Order SLA & Customer Credit Risk Monitor</h3>
+          <div className="flex flex-wrap gap-3 text-xs">
+            <span className="px-2.5 py-1 rounded bg-rose-50 text-rose-700">
+              Overdue Orders: <strong>{slaRisk.overdue_order_count}</strong>
+            </span>
+            <span className="px-2.5 py-1 rounded bg-amber-50 text-amber-700">
+              Due in 48h: <strong>{slaRisk.at_risk_48h_count}</strong>
+            </span>
+            <span className="px-2.5 py-1 rounded bg-indigo-50 text-indigo-700">
+              Credit Alerts: <strong>{slaRisk.credit_alert_count}</strong>
+            </span>
+          </div>
+          {slaRisk.credit_alerts?.length > 0 && (
+            <div className="space-y-1.5 text-xs">
+              {slaRisk.credit_alerts.map((ca) => (
+                <div key={ca.customer_id} className="flex justify-between p-2 rounded bg-slate-50 dark:bg-slate-800/40">
+                  <span className="font-medium">{ca.customer_name}</span>
+                  <span>
+                    ${ca.open_exposure_usd.toLocaleString()} / ${ca.credit_limit_usd.toLocaleString()} ({ca.utilization_pct}%)
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       <DataTable

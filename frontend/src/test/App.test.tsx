@@ -810,4 +810,32 @@ describe("FactoryMind Frontend Components & Pages", () => {
     expect(screen.getByText("TRF-2612-01")).toBeInTheDocument();
     expect(screen.getByText("RFQ-AL6061")).toBeInTheDocument();
   });
+
+  it("renders CustomersPage SLA and credit utilization alerts", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/customers/reports/summary")) return new Response(JSON.stringify({ total_customers: 2, total_orders: 3, total_revenue_usd: 35000, on_time_delivery_pct: 92 }), { status: 200 });
+      if (u.includes("/customers/reports/by-tier")) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      if (u.includes("/customers/reports/sla-risk")) {
+        return new Response(
+          JSON.stringify({
+            overdue_order_count: 1,
+            at_risk_48h_count: 2,
+            credit_alert_count: 1,
+            credit_alerts: [{ customer_id: 9, customer_name: "Titan Aero", open_exposure_usd: 9500, credit_limit_usd: 10000, utilization_pct: 95 }],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <CustomersPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Order SLA & Customer Credit Risk Monitor/i)).toBeInTheDocument());
+    expect(screen.getByText("Titan Aero")).toBeInTheDocument();
+  });
 });

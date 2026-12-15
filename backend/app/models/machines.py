@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -153,3 +153,21 @@ class SparePartUsage(Base):
     quantity_used: Mapped[int] = mapped_column(Integer, nullable=False)
     total_cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class CalibrationRecord(Base, TimestampMixin):
+    """Precision calibration certificate and tolerance verification log for a machine."""
+
+    __tablename__ = "calibration_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    machine_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("machines.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    standard_reference: Mapped[str] = mapped_column(String(80), nullable=False, default="ISO-9001-CAL")
+    calibrated_by: Mapped[str] = mapped_column(String(120), nullable=False)
+    calibrated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    due_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    deviation_pct: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

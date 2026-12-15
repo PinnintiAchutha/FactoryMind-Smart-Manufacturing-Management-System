@@ -10,8 +10,10 @@ from app.core.database import get_db
 from app.core.security import get_current_user, require_permissions
 from app.core.websocket import ws_manager
 from app.models.auth import User
-from app.models.machines import DowntimeRecord, Machine, MachineSensorReading
+from app.models.machines import CalibrationRecord, DowntimeRecord, Machine, MachineSensorReading
 from app.schemas.machines import (
+    CalibrationCreate,
+    CalibrationOut,
     DowntimeCreate,
     DowntimeOut,
     MachineCreate,
@@ -274,5 +276,62 @@ def list_anomalous_sensor_readings(
         .filter(MachineSensorReading.anomaly_flag.is_(True))
         .order_by(MachineSensorReading.recorded_at.desc())
         .limit(limit)
+        .all()
+    )
+
+
+@router.get("/{machine_id}/calibrations", response_model=List[CalibrationOut])
+def list_machine_calibrations(
+    machine_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    if not db.query(Machine).filter(Machine.id == machine_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Machine not found")
+    return (
+        db.query(CalibrationRecord)
+        .filter(CalibrationRecord.machine_id == machine_id)
+        .order_by(CalibrationRecord.calibrated_at.desc())
+        .all()
+    )
+
+
+@router.post("/{machine_id}/calibrations", response_model=CalibrationOut, status_code=status.HTTP_201_CREATED)
+def log_machine_calibration(
+    machine_id: int,
+    payload: CalibrationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("machines:write")),
+):
+    machine = db.query(Machine).filter(Machine.id == machine_id).first()
+    if not machine:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Machine not found")
+    record = CalibrationRecord(machine_id=machine_id, **payload.model_dump())
+    db.add(record)
+    if not payload.passed:
+        machine.failure_risk_level = "high"
+    log_audit(
+        db,
+        action="machine_calibrated",
+        entity_type="calibration_record",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"machine_id": machine_id, "passed": payload.passed, "deviation_pct": payload.deviation_pct},
+    )
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+@router.get("/calibrations/overdue", response_model=List[CalibrationOut])
+def list_overdue_calibrations(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    now = datetime.now(timezone.utc)
+    return (
+        db.query(CalibrationRecord)
+        .filter((CalibrationRecord.due_date < now) | (CalibrationRecord.passed.is_(False)))
+        .order_by(CalibrationRecord.due_date.asc())
         .all()
     )

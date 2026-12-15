@@ -733,4 +733,33 @@ describe("FactoryMind Frontend Components & Pages", () => {
     expect(screen.getByText("CNC-5Axis L2")).toBeInTheDocument();
     expect(screen.getByText("ISO Safety LOTO")).toBeInTheDocument();
   });
+
+  it("renders MachinesPage spare parts stock and MTBF reliability table", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/machines/sensors/anomalies")) return new Response(JSON.stringify([]), { status: 200 });
+      if (u.includes("/machines/calibrations/overdue")) return new Response(JSON.stringify([{ id: 1, machine_id: 1, standard_reference: "ISO-230", passed: false }]), { status: 200 });
+      if (u.includes("/maintenance/spare-parts")) {
+        return new Response(JSON.stringify([{ id: 1, part_number: "SP-BRG-6205", name: "Spindle Bearing", compatible_machine_type: "CNC", quantity_on_hand: 8, reorder_point: 3, unit_cost_usd: 45 }]), { status: 200 });
+      }
+      if (u.includes("/maintenance/analytics/mtbf")) {
+        return new Response(JSON.stringify({ items: [{ machine_id: 1, machine_code: "MC-01", machine_name: "CNC", operating_hours: 1200, failure_events: 1, mtbf_hours: 1200, mttr_hours: 2.5 }] }), { status: 200 });
+      }
+      if (u.includes("/maintenance/analytics/costs")) return new Response(JSON.stringify({ total_tickets: 1, open_tickets: 0, total_cost_usd: 450, by_type: {} }), { status: 200 });
+      if (u.includes("/maintenance/recommendations")) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      if (u.includes("/machines") && !u.includes("/sensors") && !u.includes("/downtime")) {
+        return new Response(JSON.stringify([{ id: 1, machine_code: "MC-01", name: "CNC 5-Axis", machine_type: "CNC", status: "running", utilization_pct: 85, health_score: 91, failure_risk_level: "low", operating_hours: 1200, factory_id: 1, department_id: 1 }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <MachinesPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/MRO Spare Parts Stock/i)).toBeInTheDocument());
+    expect(screen.getByText("SP-BRG-6205")).toBeInTheDocument();
+    expect(screen.getByText(/Overdue Calibrations \(1\)/i)).toBeInTheDocument();
+  });
 });

@@ -473,4 +473,52 @@ describe("FactoryMind Frontend Components & Pages", () => {
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText(/Low Aluminum Stock/i)).toBeInTheDocument();
   });
+
+  it("inspects BOM unit costing breakdown modal on MrpPage", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/mrp/boms/1/costing")) {
+        return new Response(
+          JSON.stringify({
+            bom_id: 1,
+            product_name: "Hydraulic Spindle",
+            unit_material_cost: 24.5,
+            selling_price: 120.0,
+            material_gross_margin_pct: 79.58,
+          }),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/mrp/boms")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 1,
+              product_id: 1,
+              product_sku: "PRD-01",
+              product_name: "Hydraulic Spindle",
+              version: "v1.0",
+              is_active: true,
+              yield_pct: 98,
+              notes: null,
+              created_at: new Date().toISOString(),
+              items: [{ id: 1, raw_material_id: 1, quantity_per_unit: 2.5, scrap_allowance_pct: 3, unit: "kg", material_sku: "MAT-AL6061", material_name: "Aluminum", unit_cost: 6.4 }],
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <MrpPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/View Costing/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/View Costing/i));
+    await waitFor(() => expect(screen.getByText(/BOM Costing Breakdown/i)).toBeInTheDocument());
+    expect(screen.getByText("79.58%")).toBeInTheDocument();
+  });
 });

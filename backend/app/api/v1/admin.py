@@ -1,8 +1,10 @@
 """Administration & Security APIs: Users, Roles, Permissions, Audit Logs, Configs, Backups."""
 
+import csv
+import io
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
@@ -343,3 +345,35 @@ def audit_logs_summary(
         "by_entity_type": by_entity,
         "by_actor": by_actor,
     }
+
+
+@router.get("/audit-logs/export/csv")
+def export_audit_logs_csv(
+    action: Optional[str] = None,
+    entity_type: Optional[str] = None,
+    username: Optional[str] = None,
+    limit: int = Query(500, ge=1, le=5000),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(require_permissions("admin:read")),
+):
+    """Export filtered audit logs as a downloadable CSV compliance report."""
+    query = db.query(AuditLog)
+    if action:
+        query = query.filter(AuditLog.action.ilike(f"%{action}%"))
+    if entity_type:
+        query = query.filter(AuditLog.entity_type == entity_type)
+    if username:
+        query = query.filter(AuditLog.username.ilike(f"%{username}%"))
+    rows = query.order_by(AuditLog.created_at.desc()).limit(limit).all()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["id", "created_at", "username", "action", "entity_type", "entity_id", "ip_address"])
+    for r in rows:
+        writer.writerow([r.id, r.created_at.isoformat(), r.username, r.action, r.entity_type, r.entity_id or "", r.ip_address or ""])
+
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="factorymind_audit_logs.csv"'},
+    )

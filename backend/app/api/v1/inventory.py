@@ -372,6 +372,33 @@ def receive_purchase_order(
     return db.query(PurchaseOrder).options(joinedload(PurchaseOrder.items)).filter(PurchaseOrder.id == po.id).first()
 
 
+@router.post("/purchase-orders/{po_id}/cancel", response_model=PurchaseOrderOut)
+def cancel_purchase_order(
+    po_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory:write")),
+):
+    """Cancel an open or draft purchase order before warehouse receipt."""
+    po = db.query(PurchaseOrder).options(joinedload(PurchaseOrder.items)).filter(PurchaseOrder.id == po_id).first()
+    if not po:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Purchase order not found")
+    if po.status in ("received", "cancelled"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Cannot cancel purchase order in '{po.status}' status")
+
+    po.status = "cancelled"
+    log_audit(
+        db,
+        action="purchase_order_cancelled",
+        entity_type="purchase_order",
+        entity_id=po.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"po_number": po.po_number},
+    )
+    db.commit()
+    return db.query(PurchaseOrder).options(joinedload(PurchaseOrder.items)).filter(PurchaseOrder.id == po.id).first()
+
+
 @router.get("/valuation")
 def get_inventory_valuation(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
     """Compute inventory valuation grouped by warehouse and material category."""

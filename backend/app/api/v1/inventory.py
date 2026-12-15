@@ -18,6 +18,7 @@ from app.models.inventory import (
     StockMovement,
     StockTransfer,
     Supplier,
+    SupplierQuote,
     Warehouse,
 )
 from app.schemas.inventory import (
@@ -31,6 +32,8 @@ from app.schemas.inventory import (
     StockMovementOut,
     StockTransferCreate,
     StockTransferOut,
+    SupplierQuoteCreate,
+    SupplierQuoteOut,
     SupplierCreate,
     SupplierOut,
     WarehouseCreate,
@@ -626,3 +629,99 @@ def complete_stock_transfer(
     db.commit()
     db.refresh(transfer)
     return transfer
+
+
+@router.get("/quotes", response_model=List[SupplierQuoteOut])
+def list_supplier_quotes(
+    raw_material_id: Optional[int] = None,
+    supplier_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    query = db.query(SupplierQuote)
+    if raw_material_id is not None:
+        query = query.filter(SupplierQuote.raw_material_id == raw_material_id)
+    if supplier_id is not None:
+        query = query.filter(SupplierQuote.supplier_id == supplier_id)
+    return query.order_by(SupplierQuote.unit_price_usd.asc()).all()
+
+
+@router.post("/quotes", response_model=SupplierQuoteOut, status_code=status.HTTP_201_CREATED)
+def create_supplier_quote(
+    payload: SupplierQuoteCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory:write")),
+):
+    if not db.query(Supplier).filter(Supplier.id == payload.supplier_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Supplier not found")
+    if not db.query(RawMaterial).filter(RawMaterial.id == payload.raw_material_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Raw material not found")
+
+    code = payload.quote_code or f"RFQ-{datetime.now(timezone.utc).strftime('%y%m')}-{uuid.uuid4().hex[:5].upper()}"
+    if db.query(SupplierQuote).filter(SupplierQuote.quote_code == code).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Quote code already exists")
+
+    quote = SupplierQuote(
+        quote_code=code,
+        supplier_id=payload.supplier_id,
+        raw_material_id=payload.raw_material_id,
+        unit_price_usd=payload.unit_price_usd,
+        lead_time_days=payload.lead_time_days,
+        min_order_qty=payload.min_order_qty,
+        valid_until=payload.valid_until,
+        notes=payload.notes,
+    )
+    db.add(quote)
+    log_audit(
+        db,
+        action="supplier_quote_created",
+        entity_type="supplier_quote",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"quote_code": code, "unit_price_usd": payload.unit_price_usd},
+    )
+    db.commit()
+    db.refresh(quote)
+    return quote
+
+
+@router.get("/quotes/compare/{raw_material_id}")
+def compare_vendor_quotes(
+    raw_material_id: int,
+    order_qty: float = Query(default=100.0, gt=0.0),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Rank active supplier RFQ quotes by total landed order cost and supplier reliability."""
+    mat = db.query(RawMaterial).filter(RawMaterial.id == raw_material_id).first()
+    if not mat:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Raw material not found")
+    quotes = (
+        db.query(SupplierQuote)
+        .options(joinedload(SupplierQuote.supplier))
+        .filter(SupplierQuote.raw_material_id == raw_material_id, SupplierQuote.status == "active")
+        .all()
+    )
+    ranked = []
+    for q in quotes:
+        billable_qty = max(order_qty, q.min_order_qty)
+        total_cost = round(billable_qty * q.unit_price_usd, 2)
+        reliability = q.supplier.reliability_score if q.supplier else 90.0
+        # Weighted score: lower price + faster lead time + higher reliability
+        value_score = round((reliability * 1.2) - (q.unit_price_usd * 0.5) - (q.lead_time_days * 0.8), 2)
+        ranked.append(
+            {
+                "quote_id": q.id,
+                "quote_code": q.quote_code,
+                "supplier_id": q.supplier_id,
+                "supplier_name": q.supplier.name if q.supplier else f"#{q.supplier_id}",
+                "supplier_reliability": reliability,
+                "unit_price_usd": q.unit_price_usd,
+                "lead_time_days": q.lead_time_days,
+                "min_order_qty": q.min_order_qty,
+                "total_cost_for_qty_usd": total_cost,
+                "value_score": value_score,
+            }
+        )
+    ranked.sort(key=lambda r: (r["total_cost_for_qty_usd"], -r["supplier_reliability"]))
+    return {"raw_material_id": raw_material_id, "material_name": mat.name, "order_qty": order_qty, "quotes": ranked}

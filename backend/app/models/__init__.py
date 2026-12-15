@@ -13,6 +13,7 @@ from app.models.inventory import (
     StockMovement,
     StockTransfer,
     Supplier,
+    SupplierQuote,
     Warehouse,
 )
 from app.models.logistics import Shipment, ShipmentEvent
@@ -62,6 +63,7 @@ __all__ = [
     "StockMovement",
     "StockTransfer",
     "Supplier",
+    "SupplierQuote",
     "Warehouse",
     "Shipment",
     "ShipmentEvent",

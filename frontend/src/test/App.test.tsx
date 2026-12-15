@@ -838,4 +838,27 @@ describe("FactoryMind Frontend Components & Pages", () => {
     await waitFor(() => expect(screen.getByText(/Order SLA & Customer Credit Risk Monitor/i)).toBeInTheDocument());
     expect(screen.getByText("Titan Aero")).toBeInTheDocument();
   });
+
+  it("renders AdminPage Export Audit CSV action button", async () => {
+    localStorage.setItem("fm_access_token", "test-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/auth/me")) {
+        return new Response(JSON.stringify({ id: 1, username: "admin", full_name: "Admin", permissions: ["admin:read", "admin:write"] }), { status: 200 });
+      }
+      if (u.includes("/admin/audit-logs") && !u.includes("summary")) return new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 25, total_pages: 1 }), { status: 200 });
+      if (u.includes("/admin/users")) return new Response(JSON.stringify({ items: [], total: 0, page: 1, page_size: 25, total_pages: 1 }), { status: 200 });
+      if (u.includes("/admin/backups")) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      if (u.includes("/admin/database/stats")) return new Response(JSON.stringify({ dialect: "sqlite", table_count: 30, total_rows: 200, tables: {} }), { status: 200 });
+      if (u.includes("/admin/audit-logs/summary")) return new Response(JSON.stringify({ total_events: 10 }), { status: 200 });
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <AdminPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Export Audit CSV/i)).toBeInTheDocument());
+  });
 });

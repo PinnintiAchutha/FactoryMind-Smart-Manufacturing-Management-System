@@ -39,15 +39,17 @@ FactoryMind uses **SQLAlchemy 2.0** with **Alembic** migrations, supporting **Po
 - `inventory_items` — Unique `(warehouse_id, raw_material_id)` stock level per bin
 - `stock_movements` — Immutable ledger (`inbound`, `outbound`, `consumption`, `adjustment`)
 - `stock_transfers` — Inter-warehouse & inter-factory replenishment transfer requests
+- `supplier_quotes` — Multi-vendor RFQ pricing and lead-time bids
 - `purchase_orders` & `purchase_order_items`
 
 ### 6. Quality Management (`app/models/quality.py`)
 - `quality_inspections` — Sample size, passed/rejected counts, score, result (`passed`, `conditional`, `failed`)
 - `defect_records` — Defect type, severity, root cause, disposition
 - `corrective_actions` — CAPA ownership, due date, verification closure
+- `quality_sampling_plans` — AQL inspection sampling thresholds per product category
 
 ### 7. Customers & Intelligence (`app/models/customers.py`, `app/models/intelligence.py`)
-- `customers`, `customer_orders`, `customer_order_items`
+- `customers` (with `credit_limit_usd`), `customer_orders`, `customer_order_items`
 - `notifications`, `notification_preferences`
 - `ml_model_records` — Model version, artifact path, training row count, validated test metrics JSON
 
@@ -55,4 +57,5 @@ FactoryMind uses **SQLAlchemy 2.0** with **Alembic** migrations, supporting **Po
 - `shipments`, `shipment_events` — Outbound/inbound ASN tracking, carrier SLA, freight cost
 - `bills_of_materials`, `bom_items`, `mrp_runs`, `mrp_recommendations` — Product recipes and gross-to-net MRP shortages
 - `cost_centers`, `manufacturing_cost_entries`, `production_budgets` — Cost accounting and budget variance tracking
+- `customer_invoices` — Accounts receivable billing, partial/full settlement, and aging buckets
 - `energy_meter_readings` — Power meter kWh, peak kW, carbon CO2 emissions, and energy cost telemetry

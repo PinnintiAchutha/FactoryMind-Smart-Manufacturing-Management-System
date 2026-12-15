@@ -861,4 +861,41 @@ describe("FactoryMind Frontend Components & Pages", () => {
     );
     await waitFor(() => expect(screen.getByText(/Export Audit CSV/i)).toBeInTheDocument());
   });
+
+  it("inspects order cycle time estimate modal on ProductionPage", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/production/orders/1/cycle-estimate")) {
+        return new Response(
+          JSON.stringify({
+            order_id: 1,
+            order_number: "PO-001",
+            target_quantity: 500,
+            routing_step_count: 2,
+            source: "routing_steps",
+            total_setup_minutes: 40,
+            run_minutes_per_unit: 3.0,
+            total_estimated_hours: 25.67,
+          }),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/production/orders")) {
+        return new Response(JSON.stringify({ items: [{ id: 1, order_number: "PO-001", product_id: 1, factory_id: 1, target_quantity: 500, completed_quantity: 420, scrap_quantity: 8, priority: "high", status: "in_progress", due_date: new Date().toISOString(), product_name: "Hydraulic Spindle", factory_name: "Pune" }], total: 1, page: 1, page_size: 100, total_pages: 1 }), { status: 200 });
+      }
+      if (u.includes("/production/analytics/scrap")) return new Response(JSON.stringify({ total_completed_units: 420, total_scrap_units: 8, scrap_rate_pct: 1.87, total_scrap_cost_usd: 520, top_scrap_orders: [] }), { status: 200 });
+      if (u.includes("/production/capacity")) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <ProductionPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText("Estimate")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Estimate"));
+    await waitFor(() => expect(screen.getByText(/Order Cycle Estimate/i)).toBeInTheDocument());
+    expect(screen.getByText("25.67 h")).toBeInTheDocument();
+  });
 });

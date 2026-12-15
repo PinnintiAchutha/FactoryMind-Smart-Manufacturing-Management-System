@@ -797,6 +797,7 @@ describe("FactoryMind Frontend Components & Pages", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
       const u = String(url);
       if (u.includes("/inventory/suppliers/scorecards")) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      if (u.includes("/inventory/warehouses/summary")) return new Response(JSON.stringify({ items: [{ warehouse_id: 1, code: "WH-PNQ", name: "Pune Central", sku_count: 8, low_stock_skus: 0, valuation_usd: 38000 }] }), { status: 200 });
       if (u.includes("/inventory/valuation")) return new Response(JSON.stringify({ total_valuation_usd: 45000, low_stock_count: 1 }), { status: 200 });
       if (u.includes("/inventory/transfers")) {
         return new Response(JSON.stringify([{ id: 1, transfer_number: "TRF-2612-01", source_warehouse_id: 1, destination_warehouse_id: 2, raw_material_id: 1, quantity: 50, status: "pending" }]), { status: 200 });
@@ -815,6 +816,7 @@ describe("FactoryMind Frontend Components & Pages", () => {
     await waitFor(() => expect(screen.getByText(/Inter-Warehouse Stock Transfers/i)).toBeInTheDocument());
     expect(screen.getByText("TRF-2612-01")).toBeInTheDocument();
     expect(screen.getByText("RFQ-AL6061")).toBeInTheDocument();
+    expect(screen.getByText(/Warehouse Inventory Valuation/i)).toBeInTheDocument();
   });
 
   it("renders CustomersPage SLA and credit utilization alerts", async () => {

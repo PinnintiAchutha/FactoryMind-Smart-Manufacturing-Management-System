@@ -18,6 +18,7 @@ export const InventoryPage: React.FC = () => {
   const [scorecards, setScorecards] = useState<any[]>([]);
   const [transfers, setTransfers] = useState<any[]>([]);
   const [quotes, setQuotes] = useState<any[]>([]);
+  const [whSummary, setWhSummary] = useState<any[]>([]);
   const [valuation, setValuation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +59,7 @@ export const InventoryPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [invRes, whRes, supRes, matRes, poRes, valRes, movRes, scRes, trRes, qtRes] = await Promise.all([
+      const [invRes, whRes, supRes, matRes, poRes, valRes, movRes, scRes, trRes, qtRes, whSum] = await Promise.all([
         apiRequest<InventoryItem[]>("/inventory/items"),
         apiRequest<Warehouse[]>("/inventory/warehouses"),
         apiRequest<Supplier[]>("/inventory/suppliers"),
@@ -69,6 +70,7 @@ export const InventoryPage: React.FC = () => {
         apiRequest<{ items: any[] }>("/inventory/suppliers/scorecards"),
         apiRequest<any[]>("/inventory/transfers").catch(() => []),
         apiRequest<any[]>("/inventory/quotes").catch(() => []),
+        apiRequest<{ items: any[] }>("/inventory/warehouses/summary").catch(() => ({ items: [] })),
       ]);
       setItems(invRes);
       setWarehouses(whRes);
@@ -80,6 +82,7 @@ export const InventoryPage: React.FC = () => {
       setScorecards(scRes.items || []);
       setTransfers(trRes || []);
       setQuotes(qtRes || []);
+      setWhSummary(whSum?.items || []);
       if (invRes.length) setMoveForm((m) => ({ ...m, inventory_item_id: invRes[0].id }));
       if (supRes.length) setPoForm((p) => ({ ...p, supplier_id: supRes[0].id }));
       if (whRes.length) setPoForm((p) => ({ ...p, warehouse_id: whRes[0].id }));
@@ -308,6 +311,19 @@ export const InventoryPage: React.FC = () => {
             />
           </div>
         </div>
+      )}
+
+      {whSummary.length > 0 && (
+        <HorizontalBarChart
+          title="Warehouse Inventory Valuation ($ USD)"
+          data={whSummary.map((w) => ({
+            label: `${w.code} — ${w.name} (${w.sku_count} SKUs)`,
+            value: Math.round(w.valuation_usd),
+            max: Math.max(...whSummary.map((x) => Math.round(x.valuation_usd)), 1),
+            suffix: " USD",
+            color: w.low_stock_skus > 0 ? "bg-amber-500" : "bg-blue-600",
+          }))}
+        />
       )}
 
       <Modal open={showMoveModal} title="Record Stock Movement" onClose={() => setShowMoveModal(false)}>

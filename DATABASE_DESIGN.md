@@ -18,15 +18,18 @@ FactoryMind uses **SQLAlchemy 2.0** with **Alembic** migrations, supporting **Po
 - `employees` — Skills JSON array, hourly rate, productivity score
 - `shift_schedules` — Morning/afternoon/night shift allocations
 - `attendance_records` — Unique `(employee_id, work_date)` constraint, hours & units produced
+- `operator_certifications`, `training_sessions` — Operator qualifications, expiration tracking, and safety training logs
 
 ### 3. Machines & Maintenance (`app/models/machines.py`)
 - `machines` — Status (`running`, `idle`, `maintenance`, `down`), `health_score`, `failure_risk_level`, `rated_capacity_per_hour`
 - `machine_sensor_readings` — Time-series telemetry (`temperature_c`, `vibration_mm_s`, `pressure_bar`, `rpm`, `power_kw`, `anomaly_flag`) indexed on `(machine_id, recorded_at)`
 - `maintenance_records` — Preventive, predictive, corrective, emergency tickets
 - `downtime_records` — Category, duration minutes, production loss units
+- `spare_parts`, `spare_part_usages` — MRO spare part stock & ticket consumption ledger
+- `calibration_records` — ISO calibration history, deviation %, pass/fail, and due dates
 
 ### 4. Production Planning (`app/models/production.py`)
-- `products` — Finished goods SKUs, cycle time, unit cost/price, finished stock
+- `products`, `routing_steps` — Finished goods SKUs, sequential operation routings, setup & runtime norms
 - `production_orders` — Target/completed/scrap quantities, priority, status, indexed on `(status, due_date)`
 - `production_schedules` — Machine & shift capacity allocation
 - `production_batches` — Traceable batches (`batch_number`, `raw_material_lot`, QC status)
@@ -35,6 +38,7 @@ FactoryMind uses **SQLAlchemy 2.0** with **Alembic** migrations, supporting **Po
 - `warehouses`, `suppliers`, `raw_materials`
 - `inventory_items` — Unique `(warehouse_id, raw_material_id)` stock level per bin
 - `stock_movements` — Immutable ledger (`inbound`, `outbound`, `consumption`, `adjustment`)
+- `stock_transfers` — Inter-warehouse & inter-factory replenishment transfer requests
 - `purchase_orders` & `purchase_order_items`
 
 ### 6. Quality Management (`app/models/quality.py`)
@@ -46,3 +50,9 @@ FactoryMind uses **SQLAlchemy 2.0** with **Alembic** migrations, supporting **Po
 - `customers`, `customer_orders`, `customer_order_items`
 - `notifications`, `notification_preferences`
 - `ml_model_records` — Model version, artifact path, training row count, validated test metrics JSON
+
+### 8. Logistics, BOM/MRP, Finance & Energy (`app/models/logistics.py`, `mrp.py`, `finance.py`, `energy.py`)
+- `shipments`, `shipment_events` — Outbound/inbound ASN tracking, carrier SLA, freight cost
+- `bills_of_materials`, `bom_items`, `mrp_runs`, `mrp_recommendations` — Product recipes and gross-to-net MRP shortages
+- `cost_centers`, `manufacturing_cost_entries`, `production_budgets` — Cost accounting and budget variance tracking
+- `energy_meter_readings` — Power meter kWh, peak kW, carbon CO2 emissions, and energy cost telemetry

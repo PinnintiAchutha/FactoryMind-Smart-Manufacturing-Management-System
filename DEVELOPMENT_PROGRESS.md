@@ -59,3 +59,15 @@
   - **PR #36 (`feat/frontend-notifications-summary`)**: Integrated notification summary KPI cards (`Total`, `Unread`, `Critical`, `Categories`) into `NotificationsPage.tsx`.
   - **PR #37 (`feat/deployment-healthcheck-compose`)**: Added Docker `HEALTHCHECK` probes and `restart: unless-stopped` policies with validation tests.
   - **PR #38 (`feat/ml-dataset-validation-tests`)**: Added dataset schema, bounds, class-balance, and fixed-seed reproducibility tests across all 6 ML CSV generators.
+- **Milestone 7 — Batch 5 Supply Chain, MRO, Energy, Workforce & Production Domains (`PR #39` – `PR #49`, all merged & closed on GitHub)**:
+  - **PR #39 (`docs/batch4-progress-sync`)**: Documented Batch 4 PRs and verified full backend/frontend test suites.
+  - **PR #40 (`release/sync-develop-to-main`)**: Promoted verified Batch 1–4 milestones from `develop` into `main`.
+  - **PR #41 (`feat/supply-chain-shipments-models`)**: Added `Shipment` and `ShipmentEvent` ASN models, schemas, and model tests.
+  - **PR #42 (`feat/supply-chain-shipments-api`)**: Added `logistics_service.py` and `/api/v1/shipments` tracking & SLA on-time analytics APIs.
+  - **PR #43 (`feat/maintenance-spare-parts`)**: Added `SparePart` & `SparePartUsage` MRO stock consumption and MTBF/MTTR reliability analytics.
+  - **PR #44 (`feat/energy-sustainability-telemetry`)**: Added `EnergyMeterReading` model and `/api/v1/energy/*` CO2 footprint & kWh intensity endpoints.
+  - **PR #45 (`feat/workforce-certifications-training`)**: Added `OperatorCertification` & `TrainingSession` models and expiry/training tracking APIs.
+  - **PR #46 (`feat/inventory-interplant-transfers`)**: Added `StockTransfer` model and atomic inter-warehouse stock transfer completion endpoints.
+  - **PR #47 (`feat/production-routing-steps`)**: Added `RoutingStep` model and product operation cycle-time estimation APIs.
+  - **PR #48 (`feat/machines-calibration-logs`)**: Added `CalibrationRecord` model and overdue/failed calibration alert endpoints.
+  - **PR #49 (`feat/frontend-mrp-bom-costing`)**: Integrated interactive BOM Unit Costing Breakdown modal into `MrpPage.tsx` with Vitest test coverage.

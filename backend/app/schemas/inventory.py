@@ -146,3 +146,25 @@ class PurchaseOrderOut(ORMBaseModel):
     received_at: Optional[datetime] = None
     notes: Optional[str] = None
     items: List[PurchaseOrderItemOut] = []
+
+
+class StockTransferCreate(BaseModel):
+    source_warehouse_id: int
+    destination_warehouse_id: int
+    raw_material_id: int
+    quantity: float = Field(gt=0.0)
+    notes: Optional[str] = None
+
+
+class StockTransferOut(ORMBaseModel):
+    id: int
+    transfer_number: str
+    source_warehouse_id: int
+    destination_warehouse_id: int
+    raw_material_id: int
+    quantity: float
+    status: str
+    requested_by: str
+    completed_at: Optional[datetime] = None
+    notes: Optional[str] = None
+    created_at: datetime

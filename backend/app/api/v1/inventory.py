@@ -16,6 +16,7 @@ from app.models.inventory import (
     PurchaseOrderItem,
     RawMaterial,
     StockMovement,
+    StockTransfer,
     Supplier,
     Warehouse,
 )
@@ -28,6 +29,8 @@ from app.schemas.inventory import (
     RawMaterialOut,
     StockMovementCreate,
     StockMovementOut,
+    StockTransferCreate,
+    StockTransferOut,
     SupplierCreate,
     SupplierOut,
     WarehouseCreate,
@@ -480,3 +483,146 @@ def get_warehouses_summary(db: Session = Depends(get_db), _current_user: User = 
             }
         )
     return {"items": summary}
+
+
+@router.get("/transfers", response_model=List[StockTransferOut])
+def list_stock_transfers(
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    query = db.query(StockTransfer)
+    if status_filter:
+        query = query.filter(StockTransfer.status == status_filter)
+    return query.order_by(StockTransfer.id.desc()).all()
+
+
+@router.post("/transfers", response_model=StockTransferOut, status_code=status.HTTP_201_CREATED)
+def create_stock_transfer(
+    payload: StockTransferCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory:write")),
+):
+    if payload.source_warehouse_id == payload.destination_warehouse_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Source and destination warehouses must differ")
+    if not db.query(Warehouse).filter(Warehouse.id == payload.source_warehouse_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Source warehouse not found")
+    if not db.query(Warehouse).filter(Warehouse.id == payload.destination_warehouse_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Destination warehouse not found")
+    if not db.query(RawMaterial).filter(RawMaterial.id == payload.raw_material_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Raw material not found")
+
+    src_item = (
+        db.query(InventoryItem)
+        .filter(
+            InventoryItem.warehouse_id == payload.source_warehouse_id,
+            InventoryItem.raw_material_id == payload.raw_material_id,
+        )
+        .first()
+    )
+    if not src_item or src_item.quantity_on_hand < payload.quantity:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient source warehouse stock")
+
+    tr_num = f"TRF-{datetime.now(timezone.utc).strftime('%y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
+    transfer = StockTransfer(
+        transfer_number=tr_num,
+        source_warehouse_id=payload.source_warehouse_id,
+        destination_warehouse_id=payload.destination_warehouse_id,
+        raw_material_id=payload.raw_material_id,
+        quantity=payload.quantity,
+        status="pending",
+        requested_by=current_user.username,
+        notes=payload.notes,
+    )
+    db.add(transfer)
+    log_audit(
+        db,
+        action="stock_transfer_created",
+        entity_type="stock_transfer",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"transfer_number": tr_num, "qty": payload.quantity},
+    )
+    db.commit()
+    db.refresh(transfer)
+    return transfer
+
+
+@router.post("/transfers/{transfer_id}/complete", response_model=StockTransferOut)
+def complete_stock_transfer(
+    transfer_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory:write")),
+):
+    transfer = db.query(StockTransfer).filter(StockTransfer.id == transfer_id).first()
+    if not transfer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")
+    if transfer.status == "completed":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Transfer already completed")
+
+    src_item = (
+        db.query(InventoryItem)
+        .filter(
+            InventoryItem.warehouse_id == transfer.source_warehouse_id,
+            InventoryItem.raw_material_id == transfer.raw_material_id,
+        )
+        .first()
+    )
+    if not src_item or src_item.quantity_on_hand < transfer.quantity:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient source stock to complete transfer")
+
+    dest_item = (
+        db.query(InventoryItem)
+        .filter(
+            InventoryItem.warehouse_id == transfer.destination_warehouse_id,
+            InventoryItem.raw_material_id == transfer.raw_material_id,
+        )
+        .first()
+    )
+    if not dest_item:
+        dest_item = InventoryItem(
+            warehouse_id=transfer.destination_warehouse_id,
+            raw_material_id=transfer.raw_material_id,
+            quantity_on_hand=0.0,
+        )
+        db.add(dest_item)
+        db.flush()
+
+    src_item.quantity_on_hand -= transfer.quantity
+    dest_item.quantity_on_hand += transfer.quantity
+
+    db.add(
+        StockMovement(
+            inventory_item_id=src_item.id,
+            movement_type="outbound",
+            quantity=transfer.quantity,
+            reference_number=transfer.transfer_number,
+            notes=f"Transfer out to WH#{transfer.destination_warehouse_id}",
+            performed_by=current_user.username,
+        )
+    )
+    db.add(
+        StockMovement(
+            inventory_item_id=dest_item.id,
+            movement_type="inbound",
+            quantity=transfer.quantity,
+            reference_number=transfer.transfer_number,
+            notes=f"Transfer in from WH#{transfer.source_warehouse_id}",
+            performed_by=current_user.username,
+        )
+    )
+
+    transfer.status = "completed"
+    transfer.completed_at = datetime.now(timezone.utc)
+    log_audit(
+        db,
+        action="stock_transfer_completed",
+        entity_type="stock_transfer",
+        entity_id=transfer.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"transfer_number": transfer.transfer_number},
+    )
+    db.commit()
+    db.refresh(transfer)
+    return transfer

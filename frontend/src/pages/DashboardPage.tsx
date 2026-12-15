@@ -10,6 +10,19 @@ export const DashboardPage: React.FC = () => {
   const [selectedFactory, setSelectedFactory] = useState<string>("");
   const [summary, setSummary] = useState<any>(null);
   const [bottlenecks, setBottlenecks] = useState<any>(null);
+  const [healthMatrix, setHealthMatrix] = useState<
+    {
+      factory_id: number;
+      code: string;
+      name: string;
+      machine_count: number;
+      avg_machine_health: number;
+      running_pct: number;
+      open_maintenance_tickets: number;
+      active_orders: number;
+      readiness_score: number;
+    }[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { events } = useLiveEvents();
@@ -19,14 +32,16 @@ export const DashboardPage: React.FC = () => {
     setError(null);
     try {
       const qs = selectedFactory ? `?factory_id=${selectedFactory}` : "";
-      const [facs, sum, btl] = await Promise.all([
+      const [facs, sum, btl, mtx] = await Promise.all([
         apiRequest<Factory[]>("/organizations/factories"),
         apiRequest<any>(`/dashboard/summary${qs}`),
         apiRequest<any>("/dashboard/bottlenecks"),
+        apiRequest<{ factories: any[] }>("/dashboard/health-matrix").catch(() => ({ factories: [] })),
       ]);
       setFactories(facs);
       setSummary(sum);
       setBottlenecks(btl);
+      setHealthMatrix(mtx.factories || []);
     } catch (err: any) {
       setError(err.message || "Failed to load dashboard summary");
     } finally {
@@ -241,6 +256,52 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {healthMatrix.length > 0 && (
+        <div className="card-surface p-5">
+          <h3 className="text-sm font-semibold mb-4">Multi-Factory Operational Readiness Matrix</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase">
+                  <th className="py-2">Factory</th>
+                  <th className="py-2">Machines</th>
+                  <th className="py-2">Avg Health</th>
+                  <th className="py-2">Running %</th>
+                  <th className="py-2">Open Maint.</th>
+                  <th className="py-2">Active Orders</th>
+                  <th className="py-2">Readiness</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {healthMatrix.map((f) => (
+                  <tr key={f.factory_id}>
+                    <td className="py-2.5 font-semibold">{f.code} — {f.name}</td>
+                    <td className="py-2.5">{f.machine_count}</td>
+                    <td className="py-2.5">{f.avg_machine_health}%</td>
+                    <td className="py-2.5">{f.running_pct}%</td>
+                    <td className="py-2.5">{f.open_maintenance_tickets}</td>
+                    <td className="py-2.5">{f.active_orders}</td>
+                    <td className="py-2.5">
+                      <span
+                        className={`font-semibold ${
+                          f.readiness_score >= 80
+                            ? "text-emerald-600"
+                            : f.readiness_score >= 60
+                            ? "text-amber-600"
+                            : "text-rose-600"
+                        }`}
+                      >
+                        {f.readiness_score}%
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

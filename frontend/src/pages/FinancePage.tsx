@@ -16,6 +16,8 @@ export const FinancePage: React.FC = () => {
   const [profitability, setProfitability] = useState<any[]>([]);
   const [costCenters, setCostCenters] = useState<any[]>([]);
   const [entries, setEntries] = useState<any[]>([]);
+  const [aging, setAging] = useState<{ open_invoice_count: number; total_receivable_usd: number; buckets: Record<string, number> } | null>(null);
+  const [invoices, setInvoices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,18 +45,22 @@ export const FinancePage: React.FC = () => {
     setError(null);
     try {
       const qs = factoryId ? `?factory_id=${factoryId}` : "";
-      const [facs, sum, prof, ccs, ents] = await Promise.all([
+      const [facs, sum, prof, ccs, ents, ag, invs] = await Promise.all([
         apiRequest<Factory[]>("/organizations/factories"),
         apiRequest<any>(`/finance/summary${qs}`),
         apiRequest<{ items: any[] }>(`/finance/profitability${qs}`),
         apiRequest<any[]>(`/finance/cost-centers${qs}`),
         apiRequest<any[]>("/finance/entries?limit=50"),
+        apiRequest<any>("/finance/aging").catch(() => null),
+        apiRequest<any[]>("/finance/invoices").catch(() => []),
       ]);
       setFactories(facs);
       setSummary(sum);
       setProfitability(prof.items);
       setCostCenters(ccs);
       setEntries(ents);
+      setAging(ag);
+      setInvoices(invs || []);
       if (ccs.length) setEntryForm((f) => ({ ...f, cost_center_id: ccs[0].id }));
       if (facs.length) setCenterForm((f) => ({ ...f, factory_id: facs[0].id }));
     } catch (err: any) {
@@ -81,6 +87,15 @@ export const FinancePage: React.FC = () => {
     await apiRequest("/finance/cost-centers", { method: "POST", body: JSON.stringify(centerForm) });
     setShowCenterModal(false);
     setCenterForm({ ...centerForm, code: "", name: "" });
+    loadAll();
+  };
+
+  const settleInvoiceBalance = async (inv: any) => {
+    const balance = Math.max(0.01, Number((inv.amount_usd - inv.paid_amount_usd).toFixed(2)));
+    await apiRequest(`/finance/invoices/${inv.id}/pay`, {
+      method: "POST",
+      body: JSON.stringify({ payment_usd: balance }),
+    });
     loadAll();
   };
 
@@ -187,6 +202,53 @@ export const FinancePage: React.FC = () => {
           ]}
         />
       </div>
+
+      {(aging?.buckets || invoices.length > 0) && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">Accounts Receivable Aging & Customer Invoices</h2>
+            {aging?.buckets && (
+              <div className="flex flex-wrap gap-3 text-xs">
+                <span className="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800">
+                  Total Open AR: <strong>${(aging.total_receivable_usd || 0).toLocaleString()}</strong>
+                </span>
+                <span className="px-2.5 py-1 rounded bg-emerald-50 text-emerald-700">
+                  Current: ${(aging.buckets?.current || 0).toLocaleString()}
+                </span>
+                <span className="px-2.5 py-1 rounded bg-amber-50 text-amber-700">
+                  31-60d: ${(aging.buckets?.["31_60_days"] || 0).toLocaleString()}
+                </span>
+                <span className="px-2.5 py-1 rounded bg-rose-50 text-rose-700">
+                  &gt;60d: ${(aging.buckets?.over_60_days || 0).toLocaleString()}
+                </span>
+              </div>
+            )}
+          </div>
+          <DataTable
+            data={invoices}
+            pageSize={5}
+            columns={[
+              { key: "inv", header: "Invoice #", render: (i) => <span className="font-semibold">{i.invoice_number}</span> },
+              { key: "amt", header: "Billed", render: (i) => `$${i.amount_usd.toLocaleString()}` },
+              { key: "pd", header: "Paid", render: (i) => `$${i.paid_amount_usd.toLocaleString()}` },
+              { key: "due", header: "Due Date", render: (i) => new Date(i.due_date).toLocaleDateString() },
+              { key: "st", header: "Status", render: (i) => <StatusBadge value={i.status} /> },
+              {
+                key: "act",
+                header: "Action",
+                render: (i) =>
+                  canAdminBudget && i.status !== "paid" ? (
+                    <button onClick={() => settleInvoiceBalance(i)} className="px-2.5 py-1 text-xs rounded bg-emerald-50 text-emerald-700">
+                      Settle Balance
+                    </button>
+                  ) : (
+                    "—"
+                  ),
+              },
+            ]}
+          />
+        </div>
+      )}
 
       <Modal open={showEntryModal} title="Record Manufacturing Cost Entry" onClose={() => setShowEntryModal(false)}>
         <form onSubmit={submitEntry} className="space-y-3">

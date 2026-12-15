@@ -1,5 +1,7 @@
 """Financial Management, Cost Centers, Manufacturing Cost Ledger, and Profitability APIs."""
 
+import uuid
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -8,7 +10,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_current_user, require_permissions
 from app.models.auth import User
-from app.models.finance import CostCenter, ManufacturingCostEntry, ProductionBudget
+from app.models.customers import Customer, CustomerOrder
+from app.models.finance import CostCenter, CustomerInvoice, ManufacturingCostEntry, ProductionBudget
 from app.models.organization import Factory
 from app.schemas.finance import (
     BudgetCreate,
@@ -17,6 +20,9 @@ from app.schemas.finance import (
     CostCenterOut,
     CostEntryCreate,
     CostEntryOut,
+    InvoiceCreate,
+    InvoiceOut,
+    InvoicePaymentCreate,
 )
 from app.services.audit_service import log_audit
 from app.services.finance_service import compute_financial_summary, compute_order_profitability
@@ -176,3 +182,114 @@ def get_budget_threshold_alerts(
                 }
             )
     return {"threshold_pct": threshold_pct, "alert_count": len(alerts), "items": alerts}
+
+
+@router.get("/invoices", response_model=List[InvoiceOut])
+def list_invoices(
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    customer_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    q = db.query(CustomerInvoice)
+    if status_filter:
+        q = q.filter(CustomerInvoice.status == status_filter)
+    if customer_id:
+        q = q.filter(CustomerInvoice.customer_id == customer_id)
+    return q.order_by(CustomerInvoice.due_date.asc()).all()
+
+
+@router.post("/invoices", response_model=InvoiceOut, status_code=status.HTTP_201_CREATED)
+def create_invoice(
+    payload: InvoiceCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("admin:write")),
+):
+    if not db.query(Customer).filter(Customer.id == payload.customer_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found")
+    if payload.customer_order_id and not db.query(CustomerOrder).filter(CustomerOrder.id == payload.customer_order_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer order not found")
+
+    inv_num = f"INV-{datetime.now(timezone.utc).strftime('%y%m')}-{uuid.uuid4().hex[:5].upper()}"
+    inv = CustomerInvoice(
+        invoice_number=inv_num,
+        customer_id=payload.customer_id,
+        customer_order_id=payload.customer_order_id,
+        amount_usd=payload.amount_usd,
+        due_date=payload.due_date,
+        notes=payload.notes,
+    )
+    db.add(inv)
+    db.flush()
+    log_audit(
+        db,
+        action="invoice_issued",
+        entity_type="customer_invoice",
+        entity_id=inv.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"invoice_number": inv_num, "amount_usd": payload.amount_usd},
+    )
+    db.commit()
+    db.refresh(inv)
+    return inv
+
+
+@router.post("/invoices/{invoice_id}/pay", response_model=InvoiceOut)
+def record_invoice_payment(
+    invoice_id: int,
+    payload: InvoicePaymentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("admin:write")),
+):
+    inv = db.query(CustomerInvoice).filter(CustomerInvoice.id == invoice_id).first()
+    if not inv:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+    if inv.status == "paid":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Invoice is already settled")
+
+    inv.paid_amount_usd = round(min(inv.amount_usd, inv.paid_amount_usd + payload.payment_usd), 2)
+    if inv.paid_amount_usd >= inv.amount_usd:
+        inv.status = "paid"
+        inv.paid_at = datetime.now(timezone.utc)
+    else:
+        inv.status = "partial"
+    log_audit(
+        db,
+        action="invoice_payment_recorded",
+        entity_type="customer_invoice",
+        entity_id=inv.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"payment_usd": payload.payment_usd, "status": inv.status},
+    )
+    db.commit()
+    db.refresh(inv)
+    return inv
+
+
+@router.get("/aging")
+def accounts_receivable_aging(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
+    """Group open accounts receivable balances into standard aging buckets."""
+    now = datetime.now(timezone.utc)
+    buckets = {"current": 0.0, "1_30_days": 0.0, "31_60_days": 0.0, "over_60_days": 0.0}
+    open_invoices = db.query(CustomerInvoice).filter(CustomerInvoice.status != "paid").all()
+
+    for inv in open_invoices:
+        balance = max(0.0, round(inv.amount_usd - inv.paid_amount_usd, 2))
+        due = inv.due_date.replace(tzinfo=timezone.utc) if inv.due_date.tzinfo is None else inv.due_date
+        days_past = (now - due).days
+        if days_past <= 0:
+            buckets["current"] = round(buckets["current"] + balance, 2)
+        elif days_past <= 30:
+            buckets["1_30_days"] = round(buckets["1_30_days"] + balance, 2)
+        elif days_past <= 60:
+            buckets["31_60_days"] = round(buckets["31_60_days"] + balance, 2)
+        else:
+            buckets["over_60_days"] = round(buckets["over_60_days"] + balance, 2)
+
+    return {
+        "open_invoice_count": len(open_invoices),
+        "total_receivable_usd": round(sum(buckets.values()), 2),
+        "buckets": buckets,
+    }

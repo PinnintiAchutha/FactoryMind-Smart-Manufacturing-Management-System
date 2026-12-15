@@ -73,3 +73,26 @@ class CorrectiveActionOut(ORMBaseModel):
     due_date: datetime
     completed_at: Optional[datetime] = None
     verification_notes: Optional[str] = None
+
+
+class SamplingPlanCreate(BaseModel):
+    plan_code: str = Field(min_length=2, max_length=40)
+    product_category: str = Field(min_length=2, max_length=80)
+    inspection_level: str = Field(default="Level-II", pattern="^(Level-I|Level-II|Level-III|Tightened)$")
+    aql_limit_pct: float = Field(default=1.5, gt=0.0, le=20.0)
+    sample_ratio_pct: float = Field(default=5.0, gt=0.0, le=100.0)
+    min_sample_size: int = Field(default=10, ge=1)
+    notes: Optional[str] = None
+
+
+class SamplingPlanOut(ORMBaseModel):
+    id: int
+    plan_code: str
+    product_category: str
+    inspection_level: str
+    aql_limit_pct: float
+    sample_ratio_pct: float
+    min_sample_size: int
+    is_active: bool
+    notes: Optional[str] = None
+    created_at: datetime

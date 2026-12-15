@@ -11,7 +11,7 @@ from app.core.database import get_db
 from app.core.security import get_current_user, require_permissions
 from app.models.auth import User
 from app.models.production import ProductionBatch
-from app.models.quality import CorrectiveAction, DefectRecord, QualityInspection
+from app.models.quality import CorrectiveAction, DefectRecord, QualityInspection, QualitySamplingPlan
 from app.schemas.quality import (
     CorrectiveActionCreate,
     CorrectiveActionOut,
@@ -20,6 +20,8 @@ from app.schemas.quality import (
     DefectRecordOut,
     QualityInspectionCreate,
     QualityInspectionOut,
+    SamplingPlanCreate,
+    SamplingPlanOut,
 )
 from app.services.alert_service import emit_notification
 from app.services.audit_service import log_audit
@@ -317,4 +319,62 @@ def defect_root_cause_breakdown(db: Session = Depends(get_db), _current_user: Us
         "by_disposition": by_disposition,
         "open_capa_count": open_capas,
         "closed_capa_count": closed_capas,
+    }
+
+
+@router.get("/sampling-plans", response_model=List[SamplingPlanOut])
+def list_sampling_plans(
+    active_only: bool = False,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    query = db.query(QualitySamplingPlan)
+    if active_only:
+        query = query.filter(QualitySamplingPlan.is_active.is_(True))
+    return query.order_by(QualitySamplingPlan.id.asc()).all()
+
+
+@router.post("/sampling-plans", response_model=SamplingPlanOut, status_code=status.HTTP_201_CREATED)
+def create_sampling_plan(
+    payload: SamplingPlanCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("quality:write")),
+):
+    if db.query(QualitySamplingPlan).filter(QualitySamplingPlan.plan_code == payload.plan_code).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Sampling plan code already exists")
+    plan = QualitySamplingPlan(**payload.model_dump())
+    db.add(plan)
+    log_audit(
+        db,
+        action="sampling_plan_created",
+        entity_type="quality_sampling_plan",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"plan_code": payload.plan_code, "aql": payload.aql_limit_pct},
+    )
+    db.commit()
+    db.refresh(plan)
+    return plan
+
+
+@router.get("/sampling-plans/calculate")
+def calculate_aql_sample(
+    lot_size: int = Query(ge=1),
+    aql_pct: float = Query(default=1.5, gt=0.0, le=20.0),
+    sample_ratio_pct: float = Query(default=5.0, gt=0.0, le=100.0),
+    min_sample_size: int = Query(default=10, ge=1),
+    _current_user: User = Depends(get_current_user),
+):
+    """Compute recommended sample size, acceptance count, and rejection count for a production lot."""
+    import math
+
+    computed = max(min_sample_size, math.ceil(lot_size * (sample_ratio_pct / 100.0)))
+    sample_size = min(lot_size, computed)
+    accept_max = math.floor(sample_size * (aql_pct / 100.0))
+    return {
+        "lot_size": lot_size,
+        "aql_pct": aql_pct,
+        "recommended_sample_size": sample_size,
+        "accept_number": accept_max,
+        "reject_number": accept_max + 1,
     }

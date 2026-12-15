@@ -36,7 +36,7 @@ from app.models.organization import (
     TrainingSession,
 )
 from app.models.production import ProductionBatch, ProductionOrder, ProductionSchedule, Product, RoutingStep
-from app.models.quality import CorrectiveAction, DefectRecord, QualityInspection
+from app.models.quality import CorrectiveAction, DefectRecord, QualityInspection, QualitySamplingPlan
 
 __all__ = [
     "AuditLog",
@@ -91,4 +91,5 @@ __all__ = [
     "CorrectiveAction",
     "DefectRecord",
     "QualityInspection",
+    "QualitySamplingPlan",
 ]

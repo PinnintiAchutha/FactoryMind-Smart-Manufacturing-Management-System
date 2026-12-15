@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -83,3 +83,19 @@ class CorrectiveAction(Base, TimestampMixin):
     verification_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     defect: Mapped[DefectRecord] = relationship("DefectRecord", back_populates="corrective_actions")
+
+
+class QualitySamplingPlan(Base, TimestampMixin):
+    """AQL statistical quality sampling plan rules per product category."""
+
+    __tablename__ = "quality_sampling_plans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    plan_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
+    product_category: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    inspection_level: Mapped[str] = mapped_column(String(24), default="Level-II", nullable=False)
+    aql_limit_pct: Mapped[float] = mapped_column(Float, default=1.5, nullable=False)
+    sample_ratio_pct: Mapped[float] = mapped_column(Float, default=5.0, nullable=False)
+    min_sample_size: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

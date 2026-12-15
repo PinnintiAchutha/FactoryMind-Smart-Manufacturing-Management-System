@@ -9,6 +9,7 @@ from app.api.v1 import (
     dashboard,
     finance,
     inventory,
+    logistics,
     machines,
     maintenance,
     ml,
@@ -32,6 +33,7 @@ api_router.include_router(production.router)
 api_router.include_router(machines.router)
 api_router.include_router(maintenance.router)
 api_router.include_router(inventory.router)
+api_router.include_router(logistics.router)
 api_router.include_router(quality.router)
 api_router.include_router(workforce.router)
 api_router.include_router(customers.router)

@@ -647,4 +647,39 @@ describe("FactoryMind Frontend Components & Pages", () => {
     expect(screen.getByText(/FAC-PNQ — Pune Smart Hub/i)).toBeInTheDocument();
     expect(screen.getByText("85.7%")).toBeInTheDocument();
   });
+
+  it("renders FinancePage AR aging summary and customer invoices", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/finance/summary")) {
+        return new Response(
+          JSON.stringify({ recognized_revenue_usd: 50000, total_operating_cost_usd: 30000, scrap_loss_usd: 500, gross_profit_usd: 20000, gross_margin_pct: 40, procurement_spend_usd: 15000, labor_cost_usd: 8000, ledger_cost_usd: 5000, maintenance_spend_usd: 1500, budget_variance: [] }),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/finance/profitability")) return new Response(JSON.stringify({ items: [] }), { status: 200 });
+      if (u.includes("/finance/aging")) {
+        return new Response(
+          JSON.stringify({ open_invoice_count: 1, total_receivable_usd: 4200, buckets: { current: 0, "1_30_days": 0, "31_60_days": 4200, over_60_days: 0 } }),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/finance/invoices")) {
+        return new Response(
+          JSON.stringify([{ id: 1, invoice_number: "INV-2612-8811", customer_id: 1, amount_usd: 4200, paid_amount_usd: 0, issued_at: new Date().toISOString(), due_date: new Date().toISOString(), status: "open" }]),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <FinancePage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Accounts Receivable Aging & Customer Invoices/i)).toBeInTheDocument());
+    expect(screen.getByText("INV-2612-8811")).toBeInTheDocument();
+    expect(screen.getAllByText(/4,200/).length).toBeGreaterThanOrEqual(1);
+  });
 });

@@ -6,6 +6,7 @@ import { AuthProvider } from "../context/AuthContext";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import { AdminPage } from "../pages/AdminPage";
 import { CustomersPage } from "../pages/CustomersPage";
+import { DashboardPage } from "../pages/DashboardPage";
 import { EnergyPage } from "../pages/EnergyPage";
 import { FinancePage } from "../pages/FinancePage";
 import { InventoryPage } from "../pages/InventoryPage";
@@ -604,5 +605,46 @@ describe("FactoryMind Frontend Components & Pages", () => {
     await waitFor(() => expect(screen.getByText(/Energy & Sustainability Telemetry/i)).toBeInTheDocument());
     expect(screen.getByText("MTR-CNC-01")).toBeInTheDocument();
     expect(screen.getByText(/Plant Carbon Emissions/i)).toBeInTheDocument();
+  });
+
+  it("renders DashboardPage with multi-factory operational readiness matrix", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/dashboard/health-matrix")) {
+        return new Response(
+          JSON.stringify({
+            factories: [
+              { factory_id: 1, code: "FAC-PNQ", name: "Pune Smart Hub", machine_count: 6, avg_machine_health: 91.5, running_pct: 83.3, open_maintenance_tickets: 1, active_orders: 4, readiness_score: 85.7 },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (u.includes("/dashboard/bottlenecks")) {
+        return new Response(JSON.stringify({ bottlenecks: [] }), { status: 200 });
+      }
+      if (u.includes("/dashboard/summary")) {
+        return new Response(
+          JSON.stringify({
+            kpis: { oee_pct: 84.2, availability_pct: 91, performance_pct: 94, quality_pass_rate_pct: 98.5, total_machines: 6, active_production_orders: 4, total_units_produced: 2400, total_units_target: 3000, open_maintenance_tickets: 1, low_stock_items: 0, inventory_valuation_usd: 120000, open_customer_orders: 3, customer_order_value_usd: 45000 },
+            machine_status_breakdown: { running: 5, idle: 1, maintenance: 0, down: 0 },
+            factory_metrics: [],
+            recent_orders: [],
+            unread_alerts: 2,
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    render(
+      <AuthProvider>
+        <DashboardPage />
+      </AuthProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Multi-Factory Operational Readiness Matrix/i)).toBeInTheDocument());
+    expect(screen.getByText(/FAC-PNQ — Pune Smart Hub/i)).toBeInTheDocument();
+    expect(screen.getByText("85.7%")).toBeInTheDocument();
   });
 });

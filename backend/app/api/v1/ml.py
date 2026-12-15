@@ -19,7 +19,13 @@ from app.schemas.customers import (
     MLModelRecordOut,
     MachineFailurePredictRequest,
 )
-from app.ml.registry import get_model_feature_importance, predict_with_model, train_all_models
+from app.ml.registry import (
+    compute_sensor_drift_report,
+    get_model_feature_importance,
+    predict_fleet_machine_failures,
+    predict_with_model,
+    train_all_models,
+)
 from app.services.analytics_service import identify_bottlenecks
 from app.services.audit_service import log_audit
 
@@ -148,3 +154,21 @@ def get_model_features(
     if not rec:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown ML model '{model_key}'")
     return get_model_feature_importance(model_key, db)
+
+
+@router.post("/predict/batch-machine-failure")
+def predict_fleet_failure_batch(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Score all registered factory machines using latest sensor telemetry and ML failure classifier."""
+    return predict_fleet_machine_failures(db)
+
+
+@router.get("/drift")
+def get_ml_sensor_drift(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Evaluate feature distribution shift between live sensor telemetry and training dataset."""
+    return compute_sensor_drift_report(db)

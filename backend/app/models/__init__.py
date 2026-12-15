@@ -11,6 +11,7 @@ from app.models.inventory import (
     PurchaseOrderItem,
     RawMaterial,
     StockMovement,
+    StockTransfer,
     Supplier,
     Warehouse,
 )
@@ -51,6 +52,7 @@ __all__ = [
     "PurchaseOrderItem",
     "RawMaterial",
     "StockMovement",
+    "StockTransfer",
     "Supplier",
     "Warehouse",
     "Shipment",

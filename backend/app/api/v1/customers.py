@@ -177,6 +177,33 @@ def update_customer_order(
     return db.query(CustomerOrder).options(joinedload(CustomerOrder.items)).filter(CustomerOrder.id == order.id).first()
 
 
+@router.post("/orders/{order_id}/cancel", response_model=CustomerOrderOut)
+def cancel_customer_order(
+    order_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("customers:write")),
+):
+    """Cancel a customer order unless it has already been delivered or cancelled."""
+    order = db.query(CustomerOrder).options(joinedload(CustomerOrder.items)).filter(CustomerOrder.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer order not found")
+    if order.status in ("delivered", "cancelled"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Cannot cancel order in '{order.status}' status")
+
+    order.status = "cancelled"
+    log_audit(
+        db,
+        action="customer_order_cancelled",
+        entity_type="customer_order",
+        entity_id=order.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"order_number": order.order_number},
+    )
+    db.commit()
+    return db.query(CustomerOrder).options(joinedload(CustomerOrder.items)).filter(CustomerOrder.id == order.id).first()
+
+
 @router.get("/reports/summary")
 def customer_reports_summary(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
     customers = db.query(Customer).all()

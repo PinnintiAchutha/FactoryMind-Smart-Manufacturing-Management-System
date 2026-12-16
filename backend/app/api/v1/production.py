@@ -417,6 +417,53 @@ def create_batch(
     return batch
 
 
+ALLOWED_BATCH_TRANSITIONS = {
+    "in_production": {"qc_pending", "quarantined"},
+    "qc_pending": {"approved", "quarantined", "in_production"},
+    "quarantined": {"qc_pending", "approved"},
+    "approved": {"quarantined"},
+}
+
+
+@router.patch("/batches/{batch_id}/status", response_model=ProductionBatchOut)
+def transition_batch_status(
+    batch_id: int,
+    new_status: str = Query(..., alias="status", pattern="^(in_production|qc_pending|approved|quarantined)$"),
+    reason: Optional[str] = Query(default=None, max_length=255),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("production:write")),
+):
+    """Transition a production batch through validated QC lifecycle states with audit trail."""
+    batch = db.query(ProductionBatch).filter(ProductionBatch.id == batch_id).first()
+    if not batch:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Production batch not found")
+
+    if new_status == batch.status:
+        return batch
+
+    allowed = ALLOWED_BATCH_TRANSITIONS.get(batch.status, set())
+    if new_status not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot transition batch from '{batch.status}' to '{new_status}'",
+        )
+
+    previous_status = batch.status
+    batch.status = new_status
+    log_audit(
+        db,
+        action="batch_status_transition",
+        entity_type="production_batch",
+        entity_id=batch.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"from": previous_status, "to": new_status, "reason": reason},
+    )
+    db.commit()
+    db.refresh(batch)
+    return batch
+
+
 @router.get("/capacity")
 def get_capacity_plan(
     factory_id: Optional[int] = None,

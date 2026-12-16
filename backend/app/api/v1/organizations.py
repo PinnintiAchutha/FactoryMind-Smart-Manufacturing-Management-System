@@ -209,3 +209,32 @@ def get_factory_summary(
         "warehouse_count": warehouses,
         "active_production_orders": active_orders,
     }
+
+
+@router.get("/departments/{dept_id}/summary")
+def get_department_summary(
+    dept_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return staffing, equipment health, and productivity efficiency overview for a department."""
+    dept = db.query(Department).filter(Department.id == dept_id).first()
+    if not dept:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Department not found")
+
+    emps = db.query(Employee).filter(Employee.department_id == dept_id).all()
+    machines = db.query(Machine).filter(Machine.department_id == dept_id).all()
+    avg_prod = round(sum(e.productivity_score for e in emps) / len(emps), 2) if emps else 0.0
+    avg_health = round(sum(m.health_score for m in machines) / len(machines), 2) if machines else 100.0
+    return {
+        "department_id": dept.id,
+        "factory_id": dept.factory_id,
+        "code": dept.code,
+        "name": dept.name,
+        "head_name": dept.head_name,
+        "target_efficiency_pct": dept.target_efficiency_pct,
+        "employee_count": len(emps),
+        "avg_productivity_score": avg_prod,
+        "machine_count": len(machines),
+        "avg_machine_health": avg_health,
+    }

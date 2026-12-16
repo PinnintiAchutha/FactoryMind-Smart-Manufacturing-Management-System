@@ -105,3 +105,14 @@
   - **PR #78 (`fix/inventory-po-cancel-route`)**: Implemented `POST /api/v1/inventory/purchase-orders/{po_id}/cancel` with status guards and audit trail.
   - **PR #79 (`feat/backend-notifications-category-filter`)**: Added `severity` query filtering and `DELETE /api/v1/notifications/{id}` dismissal.
   - **PR #80 (`feat/backend-rbac-matrix-tests`)**: Added 8-endpoint parametrized RBAC negative-authorization matrix tests.
+- **Milestone 11 — Batch 9 Analytics, Operational Endpoints & Audit Stability (`PR #81` – `PR #90`, all merged & closed on GitHub)**:
+  - **PR #81 (`docs/batch8-progress-sync`)**: Synced `API_DOCUMENTATION.md` and `DEVELOPMENT_PROGRESS.md` through Batch 8.
+  - **PR #82 (`feat/analytics-oee-trend-helper`)**: Added `compute_oee_shift_breakdown` analytics helper and `GET /api/v1/dashboard/oee-breakdown`.
+  - **PR #83 (`feat/machines-maintenance-due-endpoint`)**: Added `GET /api/v1/machines/analytics/maintenance-due` and hardened `log_audit` JSON datetime serialization.
+  - **PR #84 (`feat/quality-inspection-detail`)**: Added `GET /api/v1/quality/inspections/{inspection_id}` detail endpoint with 404 handling.
+  - **PR #85 (`feat/workforce-employee-attendance-summary`)**: Added `GET /api/v1/workforce/employees/{emp_id}/summary` attendance & certification aggregate endpoint.
+  - **PR #86 (`feat/customers-order-cancel-guard`)**: Added `POST /api/v1/customers/orders/{order_id}/cancel` with status transition guard and audit log.
+  - **PR #87 (`feat/finance-cost-center-utilization`)**: Added `GET /api/v1/finance/cost-centers/{cc_id}/utilization` budget vs spend analytics endpoint.
+  - **PR #88 (`feat/organizations-department-detail`)**: Added `GET /api/v1/organizations/departments/{dept_id}/summary` machine & employee counts endpoint.
+  - **PR #89 (`feat/mrp-bom-deactivate-guard`)**: Added `POST /api/v1/mrp/boms/{bom_id}/activate` toggle endpoint.
+  - **PR #90 (`feat/energy-machine-leaderboard`)**: Added `GET /api/v1/energy/machines/ranking` machine kWh consumption ranking endpoint.

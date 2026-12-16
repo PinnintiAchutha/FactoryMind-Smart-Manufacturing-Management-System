@@ -10,6 +10,7 @@ def test_production_order_schedule_batch_and_capacity(client, auth_headers):
     machines = client.get("/api/v1/machines", headers=headers).json()
 
     now = datetime.now(timezone.utc)
+    slot_start = now + timedelta(days=90)
     order = client.post(
         "/api/v1/production/orders",
         headers=headers,
@@ -18,8 +19,8 @@ def test_production_order_schedule_batch_and_capacity(client, auth_headers):
             "factory_id": factories[0]["id"],
             "target_quantity": 200,
             "priority": "high",
-            "planned_start": now.isoformat(),
-            "due_date": (now + timedelta(days=4)).isoformat(),
+            "planned_start": slot_start.isoformat(),
+            "due_date": (slot_start + timedelta(days=4)).isoformat(),
         },
     )
     assert order.status_code == 201
@@ -33,8 +34,8 @@ def test_production_order_schedule_batch_and_capacity(client, auth_headers):
             "machine_id": machines[0]["id"],
             "shift_name": "morning",
             "allocated_units": 200,
-            "scheduled_start": now.isoformat(),
-            "scheduled_end": (now + timedelta(hours=8)).isoformat(),
+            "scheduled_start": slot_start.isoformat(),
+            "scheduled_end": (slot_start + timedelta(hours=8)).isoformat(),
         },
     )
     assert sched.status_code == 201

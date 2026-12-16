@@ -1,5 +1,14 @@
 # Changelog — FactoryMind
 
+## [1.1.0] - 2026-12-16
+
+### Added
+- **Supply Chain & Energy Modules**: Added ASN `Shipment`/`ShipmentEvent` tracking (`/api/v1/shipments*`, including `/delayed` alerts and `/analytics/on-time`) and `EnergyMeterReading` telemetry (`/api/v1/energy/*` and `/machines/ranking`), plus dedicated React pages (`LogisticsPage.tsx`, `EnergyPage.tsx`).
+- **Manufacturing Execution & Maintenance**: Added product `RoutingStep` cycle-time estimation (`/production/products/{id}/routing`, `/orders/{id}/cycle-estimate`), validated batch QC status transitions (`PATCH /production/batches/{id}/status`), MRO `SparePart`/`SparePartUsage` & reorder alerts (`/maintenance/spare-parts/alerts`), MTBF/MTTR analytics, and `CalibrationRecord` tracking (`/machines/{id}/calibrations`, `/analytics/maintenance-due`).
+- **Inventory, Quality, Workforce, Customers & Finance**: Added inter-warehouse `StockTransfer`, supplier RFQ `SupplierQuote`, PO cancellation (`POST /inventory/purchase-orders/{id}/cancel`), AQL `QualitySamplingPlan`, employee attendance/certification summaries & training tracking, customer SLA/credit alerts & order cancellation guards, AR `CustomerInvoice` aging, and cost center utilization.
+- **Security, ML & UI Resilience**: Added `GET /admin/users/{id}`, audit log CSV export, security response headers, ML fleet batch failure scoring & sensor drift diagnostics, `ErrorBoundary.tsx` recovery fallback, and `Layout.tsx` ARIA accessibility attributes.
+- **Verification**: Full backend `pytest` (`82 passed`), frontend `vitest` (`30 passed`), and production `tsc -b && vite build` green across 100+ merged & closed GitHub pull requests.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added

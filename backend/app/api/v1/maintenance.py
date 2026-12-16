@@ -167,6 +167,46 @@ def list_spare_parts(
     return query.order_by(SparePart.id.asc()).all()
 
 
+@router.get("/spare-parts/alerts")
+def spare_part_reorder_alerts(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return spare parts at or below reorder threshold with recommended restock quantities and cost."""
+    low_parts = (
+        db.query(SparePart)
+        .filter(SparePart.quantity_on_hand <= SparePart.reorder_point)
+        .order_by(SparePart.quantity_on_hand.asc(), SparePart.id.asc())
+        .all()
+    )
+    items = []
+    total_estimated_cost = 0.0
+    for p in low_parts:
+        deficit = max(0, p.reorder_point - p.quantity_on_hand)
+        recommended_qty = max(1, (p.reorder_point * 2) - p.quantity_on_hand)
+        est_cost = round(recommended_qty * p.unit_cost_usd, 2)
+        total_estimated_cost = round(total_estimated_cost + est_cost, 2)
+        items.append(
+            {
+                "id": p.id,
+                "part_number": p.part_number,
+                "name": p.name,
+                "compatible_machine_type": p.compatible_machine_type,
+                "quantity_on_hand": p.quantity_on_hand,
+                "reorder_point": p.reorder_point,
+                "deficit": deficit,
+                "recommended_order_qty": recommended_qty,
+                "unit_cost_usd": p.unit_cost_usd,
+                "estimated_restock_cost_usd": est_cost,
+            }
+        )
+    return {
+        "alert_count": len(items),
+        "total_estimated_restock_cost_usd": total_estimated_cost,
+        "items": items,
+    }
+
+
 @router.post("/spare-parts", response_model=SparePartOut, status_code=status.HTTP_201_CREATED)
 def create_spare_part(
     payload: SparePartCreate,

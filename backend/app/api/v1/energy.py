@@ -133,3 +133,34 @@ def factory_energy_intensity(
             )
         )
     return EnergyIntensityResponse(items=items)
+
+
+@router.get("/machines/ranking")
+def machine_energy_ranking(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Rank machines by cumulative energy consumption (kWh), carbon footprint, and electricity cost."""
+    machines = db.query(Machine).all()
+    readings = db.query(EnergyMeterReading).filter(EnergyMeterReading.machine_id.is_not(None)).all()
+    grouped: dict[int, list[EnergyMeterReading]] = {}
+    for r in readings:
+        if r.machine_id is not None:
+            grouped.setdefault(r.machine_id, []).append(r)
+
+    ranked = []
+    for m in machines:
+        m_rows = grouped.get(m.id, [])
+        ranked.append(
+            {
+                "machine_id": m.id,
+                "machine_code": m.machine_code,
+                "machine_name": m.name,
+                "reading_count": len(m_rows),
+                "total_kwh": round(sum(r.kwh_consumed for r in m_rows), 2),
+                "total_carbon_kg_co2": round(sum(r.carbon_kg_co2 for r in m_rows), 2),
+                "total_energy_cost_usd": round(sum(r.energy_cost_usd for r in m_rows), 2),
+            }
+        )
+    ranked.sort(key=lambda item: -item["total_kwh"])
+    return {"items": ranked}

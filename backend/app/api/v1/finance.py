@@ -61,6 +61,34 @@ def create_cost_center(
     return cc
 
 
+@router.get("/cost-centers/{cc_id}/utilization")
+def get_cost_center_utilization(
+    cc_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Compare a cost center's recorded ledger spend by category against its monthly budget."""
+    cc = db.query(CostCenter).filter(CostCenter.id == cc_id).first()
+    if not cc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cost center not found")
+    entries = db.query(ManufacturingCostEntry).filter(ManufacturingCostEntry.cost_center_id == cc_id).all()
+    by_category: dict[str, float] = {}
+    for e in entries:
+        by_category[e.category] = round(by_category.get(e.category, 0.0) + e.amount_usd, 2)
+    total_spend = round(sum(by_category.values()), 2)
+    util_pct = round((total_spend / cc.monthly_budget_usd) * 100.0, 2) if cc.monthly_budget_usd > 0 else 0.0
+    return {
+        "cost_center_id": cc.id,
+        "code": cc.code,
+        "name": cc.name,
+        "monthly_budget_usd": cc.monthly_budget_usd,
+        "total_spend_usd": total_spend,
+        "remaining_budget_usd": round(cc.monthly_budget_usd - total_spend, 2),
+        "utilization_pct": util_pct,
+        "spend_by_category": by_category,
+    }
+
+
 @router.get("/entries", response_model=List[CostEntryOut])
 def list_cost_entries(
     cost_center_id: Optional[int] = None,

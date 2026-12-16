@@ -1,5 +1,6 @@
 import React from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { WebSocketProvider } from "./context/WebSocketContext";
@@ -64,7 +65,7 @@ export const App: React.FC = () => (
   <ThemeProvider>
     <AuthProvider>
       <BrowserRouter>
-        <ProtectedRoutes />
+        <ErrorBoundary><ProtectedRoutes /></ErrorBoundary>
       </BrowserRouter>
     </AuthProvider>
   </ThemeProvider>

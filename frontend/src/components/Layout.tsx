@@ -85,7 +85,12 @@ export const Layout: React.FC = () => {
               <p className="text-[11px] text-slate-400">Enterprise MES & AI</p>
             </div>
           </div>
-          <button className="lg:hidden p-1 text-slate-400" onClick={() => setSidebarOpen(false)}>
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            className="lg:hidden p-1 text-slate-400"
+            onClick={() => setSidebarOpen(false)}
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -131,6 +136,8 @@ export const Layout: React.FC = () => {
           <p className="font-semibold text-white truncate">{user?.full_name}</p>
           <p className="text-slate-400 truncate mb-3">{user?.email}</p>
           <button
+            type="button"
+            aria-label="Sign out of FactoryMind"
             onClick={logout}
             className="w-full flex items-center justify-center gap-2 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition-colors"
           >
@@ -145,9 +152,11 @@ export const Layout: React.FC = () => {
         <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-              aria-label="Open menu"
+              aria-label="Open navigation menu"
+              aria-expanded={sidebarOpen}
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -169,9 +178,11 @@ export const Layout: React.FC = () => {
             </div>
 
             <button
+              type="button"
               onClick={toggleTheme}
               className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-              aria-label="Toggle theme"
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              aria-pressed={theme === "dark"}
               title="Toggle light/dark theme"
             >
               {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}

@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
+import { Layout } from "../components/Layout";
 import { DataTable, KpiCard, StatusBadge } from "../components/UI";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { AuthProvider } from "../context/AuthContext";
@@ -938,5 +940,42 @@ describe("FactoryMind Frontend Components & Pages", () => {
     fireEvent.click(screen.getByRole("button", { name: /Retry Workspace Render/i }));
     expect(screen.getByText("Recovered Telemetry")).toBeInTheDocument();
     consoleSpy.mockRestore();
+  });
+
+  it("exposes accessible ARIA controls in Layout navigation shell", async () => {
+    localStorage.setItem("fm_access_token", "test-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("/auth/me")) {
+        return new Response(JSON.stringify({ id: 1, username: "admin", email: "admin@factorymind.io", full_name: "Admin", permissions: ["admin:read"] }), { status: 200 });
+      }
+      if (u.includes("/notifications")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    render(
+      <MemoryRouter>
+        <ThemeProvider>
+          <AuthProvider>
+            <Layout />
+          </AuthProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+
+    const openBtn = await screen.findByRole("button", { name: /Open navigation menu/i });
+    expect(openBtn).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(openBtn);
+    expect(openBtn).toHaveAttribute("aria-expanded", "true");
+
+    expect(screen.getByRole("button", { name: /Close navigation menu/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Sign out of FactoryMind/i })).toBeInTheDocument();
+
+    const themeBtn = screen.getByRole("button", { name: /Switch to dark theme/i });
+    expect(themeBtn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(themeBtn);
+    expect(screen.getByRole("button", { name: /Switch to light theme/i })).toHaveAttribute("aria-pressed", "true");
   });
 });

@@ -186,3 +186,99 @@ def get_model_feature_importance(model_key: str, db: Session) -> Dict[str, Any]:
         "features": ranked,
         "validated_test_metrics": bundle["metrics"],
     }
+
+
+def predict_fleet_machine_failures(db: Session) -> Dict[str, Any]:
+    """Score every factory machine using its latest sensor reading and maintenance age."""
+    from app.models.machines import Machine, MachineSensorReading
+
+    machines = db.query(Machine).order_by(Machine.id.asc()).all()
+    now = datetime.now(timezone.utc)
+    predictions = []
+    for m in machines:
+        latest = (
+            db.query(MachineSensorReading)
+            .filter(MachineSensorReading.machine_id == m.id)
+            .order_by(MachineSensorReading.recorded_at.desc())
+            .first()
+        )
+        if m.last_maintenance_at:
+            lm = (
+                m.last_maintenance_at.replace(tzinfo=timezone.utc)
+                if m.last_maintenance_at.tzinfo is None
+                else m.last_maintenance_at
+            )
+            days_maint = max(1.0, (now - lm).total_seconds() / 86400.0)
+        else:
+            days_maint = 45.0
+
+        inputs = {
+            "temperature_c": latest.temperature_c if latest else 72.0,
+            "vibration_mm_s": latest.vibration_mm_s if latest else 2.5,
+            "pressure_bar": latest.pressure_bar if latest else 6.4,
+            "rpm": latest.rpm if latest else 1480.0,
+            "power_kw": latest.power_kw if latest else 18.0,
+            "operating_hours": m.operating_hours,
+            "days_since_maintenance": round(days_maint, 1),
+        }
+        res = predict_with_model("machine_failure", inputs, db)
+        pred = res["prediction"]
+        predictions.append(
+            {
+                "machine_id": m.id,
+                "machine_code": m.machine_code,
+                "machine_name": m.name,
+                "failure_probability": pred["failure_probability"],
+                "risk_level": pred["risk_level"],
+                "estimated_health_score": pred["estimated_health_score"],
+            }
+        )
+    predictions.sort(key=lambda p: -p["failure_probability"])
+    return {
+        "model_key": "machine_failure",
+        "machines_scored": len(predictions),
+        "high_risk_count": sum(1 for p in predictions if p["risk_level"] in ("high", "critical")),
+        "predictions": predictions,
+    }
+
+
+def compute_sensor_drift_report(db: Session) -> Dict[str, Any]:
+    """Compare live IoT sensor readings against baseline training distributions."""
+    from app.models.machines import MachineSensorReading
+
+    settings = get_settings()
+    csv_path = Path(settings.DATA_DIR) / "machine_failure_dataset.csv"
+    if not csv_path.exists():
+        generate_manufacturing_datasets(settings.DATA_DIR)
+    train_df = pd.read_csv(csv_path)
+
+    readings = db.query(MachineSensorReading).all()
+    sensor_cols = ["temperature_c", "vibration_mm_s", "pressure_bar", "rpm", "power_kw"]
+    drift_features = []
+    alerts = 0
+
+    for col in sensor_cols:
+        base_mean = float(train_df[col].mean())
+        base_std = max(float(train_df[col].std()), 1e-4)
+        live_vals = [float(getattr(r, col)) for r in readings]
+        live_mean = sum(live_vals) / len(live_vals) if live_vals else base_mean
+        z_shift = abs(live_mean - base_mean) / base_std
+        drifted = z_shift > 1.5
+        if drifted:
+            alerts += 1
+        drift_features.append(
+            {
+                "feature": col,
+                "baseline_mean": round(base_mean, 3),
+                "baseline_std": round(base_std, 3),
+                "live_mean": round(live_mean, 3),
+                "z_shift": round(z_shift, 3),
+                "drift_detected": drifted,
+            }
+        )
+    return {
+        "live_sample_count": len(readings),
+        "drift_alert_count": alerts,
+        "overall_status": "drift_detected" if alerts > 0 else "stable",
+        "features": drift_features,
+    }

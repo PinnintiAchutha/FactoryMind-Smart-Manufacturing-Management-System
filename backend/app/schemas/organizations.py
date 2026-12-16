@@ -142,3 +142,42 @@ class AttendanceOut(ORMBaseModel):
     hours_worked: float
     overtime_hours: float
     units_produced: int
+
+
+class CertificationCreate(BaseModel):
+    employee_id: int
+    certification_name: str = Field(min_length=2, max_length=120)
+    machine_category: str = Field(default="CNC", max_length=80)
+    issued_on: date
+    expires_on: date
+
+
+class CertificationOut(ORMBaseModel):
+    id: int
+    employee_id: int
+    certification_name: str
+    machine_category: str
+    issued_on: date
+    expires_on: date
+    status: str
+
+
+class TrainingSessionCreate(BaseModel):
+    employee_id: int
+    course_title: str = Field(min_length=3, max_length=160)
+    instructor: str = Field(min_length=2, max_length=120)
+    session_date: date
+    duration_hours: float = Field(default=2.0, gt=0.0, le=40.0)
+    assessment_score: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    passed: bool = True
+
+
+class TrainingSessionOut(ORMBaseModel):
+    id: int
+    employee_id: int
+    course_title: str
+    instructor: str
+    session_date: date
+    duration_hours: float
+    assessment_score: Optional[float] = None
+    passed: bool

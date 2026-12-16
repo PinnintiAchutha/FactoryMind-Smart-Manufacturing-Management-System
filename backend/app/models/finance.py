@@ -72,3 +72,25 @@ class ProductionBudget(Base, TimestampMixin):
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     cost_center: Mapped[CostCenter] = relationship("CostCenter")
+
+
+class CustomerInvoice(Base, TimestampMixin):
+    """Accounts receivable invoice issued for a customer order."""
+
+    __tablename__ = "customer_invoices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    invoice_number: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    customer_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("customers.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    customer_order_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("customer_orders.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    amount_usd: Mapped[float] = mapped_column(Float, nullable=False)
+    paid_amount_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    due_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    paid_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="open", nullable=False, index=True)  # open, partial, paid
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

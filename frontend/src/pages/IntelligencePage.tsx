@@ -15,6 +15,8 @@ export const IntelligencePage: React.FC = () => {
   const [insights, setInsights] = useState<any>(null);
   const [selectedModel, setSelectedModel] = useState<string>("machine_failure");
   const [featureWeights, setFeatureWeights] = useState<{ feature: string; importance: number }[]>([]);
+  const [driftReport, setDriftReport] = useState<{ overall_status: string; drift_alert_count: number; features: { feature: string; z_shift: number; drift_detected: boolean }[] } | null>(null);
+  const [batchScan, setBatchScan] = useState<{ machines_scored: number; high_risk_count: number; predictions: { machine_code: string; machine_name: string; failure_probability: number; risk_level: string }[] } | null>(null);
   const [predictionOutput, setPredictionOutput] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [retraining, setRetraining] = useState(false);
@@ -80,14 +82,16 @@ export const IntelligencePage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [mRes, iRes, machRes] = await Promise.all([
+      const [mRes, iRes, machRes, drRes] = await Promise.all([
         apiRequest<MLModelRecord[]>("/ml/models"),
         apiRequest<any>("/ml/insights"),
         apiRequest<Machine[]>("/machines"),
+        apiRequest<any>("/ml/drift").catch(() => null),
       ]);
       setModels(mRes);
       setInsights(iRes);
       setMachines(machRes);
+      if (drRes?.features) setDriftReport(drRes);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -114,6 +118,11 @@ export const IntelligencePage: React.FC = () => {
     } finally {
       setRetraining(false);
     }
+  };
+
+  const runFleetBatchScan = async () => {
+    const res = await apiRequest<any>("/ml/predict/batch-machine-failure", { method: "POST" });
+    setBatchScan(res);
   };
 
   const runPrediction = async (e: React.FormEvent) => {
@@ -149,12 +158,17 @@ export const IntelligencePage: React.FC = () => {
             100% local Scikit-learn pipelines (no external API keys) · Validated held-out test metrics shown per model
           </p>
         </div>
-        {canTrain && (
-          <button onClick={handleRetrain} disabled={retraining} className="btn-primary">
-            <RefreshCw className={`w-4 h-4 ${retraining ? "animate-spin" : ""}`} />
-            {retraining ? "Retraining Pipelines..." : "Retrain All 6 Models"}
+        <div className="flex flex-wrap gap-2">
+          <button onClick={runFleetBatchScan} className="btn-secondary">
+            <Play className="w-4 h-4" /> Scan Fleet Risk
           </button>
-        )}
+          {canTrain && (
+            <button onClick={handleRetrain} disabled={retraining} className="btn-primary">
+              <RefreshCw className={`w-4 h-4 ${retraining ? "animate-spin" : ""}`} />
+              {retraining ? "Retraining Pipelines..." : "Retrain All 6 Models"}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Model Registry Cards */}
@@ -361,6 +375,39 @@ export const IntelligencePage: React.FC = () => {
                 color: "bg-sky-600",
               }))}
             />
+          )}
+          {driftReport && (
+            <div className="card-surface p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold">Telemetry Drift Monitor</h3>
+                <StatusBadge value={driftReport.overall_status === "stable" ? "active" : "critical"} />
+              </div>
+              <div className="space-y-1.5 text-xs">
+                {driftReport.features.map((f) => (
+                  <div key={f.feature} className="flex justify-between">
+                    <span>{f.feature}</span>
+                    <span className={f.drift_detected ? "text-rose-600 font-semibold" : "text-slate-500"}>
+                      Z={f.z_shift}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {batchScan && (
+            <div className="card-surface p-5">
+              <h3 className="text-sm font-semibold mb-2">
+                Fleet Failure Scan ({batchScan.machines_scored} scored · {batchScan.high_risk_count} high risk)
+              </h3>
+              <div className="space-y-1.5 text-xs">
+                {batchScan.predictions.slice(0, 5).map((p) => (
+                  <div key={p.machine_code} className="flex items-center justify-between">
+                    <span>{p.machine_code} — {p.machine_name}</span>
+                    <span className="font-mono">{Math.round(p.failure_probability * 100)}% ({p.risk_level})</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
           <div className="card-surface p-5">
             <h3 className="text-sm font-semibold mb-3">Intelligent Operational Recommendations</h3>

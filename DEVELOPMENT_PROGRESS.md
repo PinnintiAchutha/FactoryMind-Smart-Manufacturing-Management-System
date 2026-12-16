@@ -59,3 +59,72 @@
   - **PR #36 (`feat/frontend-notifications-summary`)**: Integrated notification summary KPI cards (`Total`, `Unread`, `Critical`, `Categories`) into `NotificationsPage.tsx`.
   - **PR #37 (`feat/deployment-healthcheck-compose`)**: Added Docker `HEALTHCHECK` probes and `restart: unless-stopped` policies with validation tests.
   - **PR #38 (`feat/ml-dataset-validation-tests`)**: Added dataset schema, bounds, class-balance, and fixed-seed reproducibility tests across all 6 ML CSV generators.
+- **Milestone 7 — Batch 5 Supply Chain, MRO, Energy, Workforce & Production Domains (`PR #39` – `PR #49`, all merged & closed on GitHub)**:
+  - **PR #39 (`docs/batch4-progress-sync`)**: Documented Batch 4 PRs and verified full backend/frontend test suites.
+  - **PR #40 (`release/sync-develop-to-main`)**: Promoted verified Batch 1–4 milestones from `develop` into `main`.
+  - **PR #41 (`feat/supply-chain-shipments-models`)**: Added `Shipment` and `ShipmentEvent` ASN models, schemas, and model tests.
+  - **PR #42 (`feat/supply-chain-shipments-api`)**: Added `logistics_service.py` and `/api/v1/shipments` tracking & SLA on-time analytics APIs.
+  - **PR #43 (`feat/maintenance-spare-parts`)**: Added `SparePart` & `SparePartUsage` MRO stock consumption and MTBF/MTTR reliability analytics.
+  - **PR #44 (`feat/energy-sustainability-telemetry`)**: Added `EnergyMeterReading` model and `/api/v1/energy/*` CO2 footprint & kWh intensity endpoints.
+  - **PR #45 (`feat/workforce-certifications-training`)**: Added `OperatorCertification` & `TrainingSession` models and expiry/training tracking APIs.
+  - **PR #46 (`feat/inventory-interplant-transfers`)**: Added `StockTransfer` model and atomic inter-warehouse stock transfer completion endpoints.
+  - **PR #47 (`feat/production-routing-steps`)**: Added `RoutingStep` model and product operation cycle-time estimation APIs.
+  - **PR #48 (`feat/machines-calibration-logs`)**: Added `CalibrationRecord` model and overdue/failed calibration alert endpoints.
+  - **PR #49 (`feat/frontend-mrp-bom-costing`)**: Integrated interactive BOM Unit Costing Breakdown modal into `MrpPage.tsx` with Vitest test coverage.
+- **Milestone 8 — Batch 6 Frontend Workspaces, AQL, RFQ, AR Aging, Drift & Security (`PR #50` – `PR #59`, all merged & closed on GitHub)**:
+  - **PR #50 (`docs/batch5-progress-sync`)**: Documented Batch 5 modules across API, DB, and progress docs (`43` backend + `16` frontend tests passing).
+  - **PR #51 (`feat/frontend-shipments-page`)**: Built `LogisticsPage.tsx` workspace for ASN tracking, checkpoint logging, and delivery SLA metrics.
+  - **PR #52 (`feat/frontend-energy-page`)**: Built `EnergyPage.tsx` sustainability dashboard with CO2 intensity chart and meter reading modal.
+  - **PR #53 (`feat/quality-sampling-plans`)**: Added `QualitySamplingPlan` model and `/api/v1/quality/sampling-plans` AQL calculator endpoints.
+  - **PR #54 (`feat/inventory-vendor-quotes`)**: Added `SupplierQuote` RFQ pricing model and `/api/v1/inventory/quotes/compare/{raw_material_id}` ranking.
+  - **PR #55 (`feat/customers-sla-credit`)**: Added `Customer.credit_limit_usd`, `PATCH /customers/{id}`, and `/reports/sla-risk` overdue/credit alerts.
+  - **PR #56 (`feat/finance-invoice-aging`)**: Added `CustomerInvoice` AR billing, partial/full payment settlement, and `/finance/aging` buckets.
+  - **PR #57 (`feat/ml-batch-scoring-drift`)**: Added fleet-wide batch ML failure scoring and live sensor distribution Z-shift drift monitoring.
+  - **PR #58 (`feat/frontend-dashboard-health-matrix`)**: Integrated Multi-Factory Operational Readiness Matrix into `DashboardPage.tsx`.
+  - **PR #59 (`feat/admin-audit-export-csv`)**: Added HTTP security headers middleware and RBAC-protected `/admin/audit-logs/export/csv` download.
+- **Milestone 9 — Batch 7 Full-Stack Wiring & E2E Workflows (`PR #60` – `PR #69`, all merged & closed on GitHub)**:
+  - **PR #60 (`docs/batch6-progress-sync`)**: Synced API, DB, and progress docs (`49` backend + `19` frontend tests passing).
+  - **PR #61 (`feat/frontend-finance-invoices-aging`)**: Wired AR customer invoices, aging summary strip, and balance settlement into `FinancePage.tsx`.
+  - **PR #62 (`feat/frontend-ml-batch-drift`)**: Wired live sensor drift monitor and fleet batch ML failure scan into `IntelligencePage.tsx`.
+  - **PR #63 (`feat/frontend-workforce-certifications`)**: Wired operator certifications, expiry table, and training session logs into `WorkforcePage.tsx`.
+  - **PR #64 (`feat/frontend-machines-spare-calibrations`)**: Wired MRO spare parts stock, MTBF/MTTR metrics, and overdue calibration count into `MachinesPage.tsx`.
+  - **PR #65 (`feat/frontend-quality-sampling`)**: Wired AQL statistical sampling plans and lot sample calculator into `QualityPage.tsx`.
+  - **PR #66 (`feat/frontend-inventory-transfers-quotes`)**: Wired inter-warehouse stock transfers and supplier RFQ quotes into `InventoryPage.tsx`.
+  - **PR #67 (`feat/frontend-customers-sla-risk`)**: Wired Order SLA & customer credit utilization monitor into `CustomersPage.tsx`.
+  - **PR #68 (`feat/frontend-admin-audit-export`)**: Wired Audit Log CSV download action into `AdminPage.tsx`.
+  - **PR #69 (`feat/e2e-mrp-procurement-workflow`)**: Added cross-module E2E test covering Material, Routing, BOM, Order, MRP, PO Receive, Stock Transfer, Shipment, and AR Invoice settlement.
+- **Milestone 10 — Batch 8 UI Hardening, Workflow Guards & Security Matrix (`PR #70` – `PR #80`, all merged & closed on GitHub)**:
+  - **PR #70 (`docs/batch7-progress-sync`)**: Documented Batch 7 and verified full backend (`50` passed) & frontend (`27` passed) suites.
+  - **PR #71 (`feat/production-routing-ui`)**: Wired `GET /production/orders/{id}/cycle-estimate` modal into `ProductionPage.tsx`.
+  - **PR #72 (`feat/workforce-shift-coverage-ui`)**: Wired shift staffing coverage badges (`AM`, `PM`, `Night`) into `WorkforcePage.tsx`.
+  - **PR #73 (`feat/quality-root-causes-ui`)**: Wired defect severity & CAPA closure counts into `QualityPage.tsx`.
+  - **PR #74 (`feat/inventory-warehouse-summary-ui`)**: Wired warehouse inventory valuation breakdown chart into `InventoryPage.tsx`.
+  - **PR #75 (`feat/reports-catalog-ui`)**: Wired dynamic `/api/v1/reports` catalog metadata into `ReportsPage.tsx`.
+  - **PR #76 (`feat/backend-production-shift-conflict-check`)**: Enforced machine schedule window validity and overlap conflict checks (`409`).
+  - **PR #77 (`test/inventory-po-cancel-suite`)**: Added purchase order cancellation workflow integration test coverage.
+  - **PR #78 (`fix/inventory-po-cancel-route`)**: Implemented `POST /api/v1/inventory/purchase-orders/{po_id}/cancel` with status guards and audit trail.
+  - **PR #79 (`feat/backend-notifications-category-filter`)**: Added `severity` query filtering and `DELETE /api/v1/notifications/{id}` dismissal.
+  - **PR #80 (`feat/backend-rbac-matrix-tests`)**: Added 8-endpoint parametrized RBAC negative-authorization matrix tests.
+- **Milestone 11 — Batch 9 Analytics, Operational Endpoints & Audit Stability (`PR #81` – `PR #90`, all merged & closed on GitHub)**:
+  - **PR #81 (`docs/batch8-progress-sync`)**: Synced `API_DOCUMENTATION.md` and `DEVELOPMENT_PROGRESS.md` through Batch 8.
+  - **PR #82 (`feat/analytics-oee-trend-helper`)**: Added `compute_oee_shift_breakdown` analytics helper and `GET /api/v1/dashboard/oee-breakdown`.
+  - **PR #83 (`feat/machines-maintenance-due-endpoint`)**: Added `GET /api/v1/machines/analytics/maintenance-due` and hardened `log_audit` JSON datetime serialization.
+  - **PR #84 (`feat/quality-inspection-detail`)**: Added `GET /api/v1/quality/inspections/{inspection_id}` detail endpoint with 404 handling.
+  - **PR #85 (`feat/workforce-employee-attendance-summary`)**: Added `GET /api/v1/workforce/employees/{emp_id}/summary` attendance & certification aggregate endpoint.
+  - **PR #86 (`feat/customers-order-cancel-guard`)**: Added `POST /api/v1/customers/orders/{order_id}/cancel` with status transition guard and audit log.
+  - **PR #87 (`feat/finance-cost-center-utilization`)**: Added `GET /api/v1/finance/cost-centers/{cc_id}/utilization` budget vs spend analytics endpoint.
+  - **PR #88 (`feat/organizations-department-detail`)**: Added `GET /api/v1/organizations/departments/{dept_id}/summary` machine & employee counts endpoint.
+  - **PR #89 (`feat/mrp-bom-deactivate-guard`)**: Added `POST /api/v1/mrp/boms/{bom_id}/activate` toggle endpoint.
+  - **PR #90 (`feat/energy-machine-leaderboard`)**: Added `GET /api/v1/energy/machines/ranking` machine kWh consumption ranking endpoint.
+- **Milestone 12 — Batch 10 Logistics Alerts, MRO Replenishment, QC Lifecycle, UI Resilience & Full Verification (`PR #91` – `PR #101`, reaching 100+ Closed & Merged PRs)**:
+  - **PR #91 (`docs/batch9-progress-sync`)**: Synced `API_DOCUMENTATION.md` and `DEVELOPMENT_PROGRESS.md` through Batch 9 (91 closed PRs).
+  - **PR #92 (`feat/logistics-delayed-alerts`)**: Added `GET /api/v1/shipments/delayed` overdue/flagged ASN alert endpoint with integration tests.
+  - **PR #93 (`feat/maintenance-spare-part-alerts`)**: Added `GET /api/v1/maintenance/spare-parts/alerts` reorder deficit and restock spend estimator.
+  - **PR #94 (`feat/production-batch-status-transition`)**: Added `PATCH /api/v1/production/batches/{batch_id}/status` enforcing QC lifecycle transitions and audit logs.
+  - **PR #95 (`feat/admin-user-detail`)**: Added `GET /api/v1/admin/users/{user_id}` single-account RBAC inspection endpoint with 404/403 tests.
+  - **PR #96 (`feat/frontend-error-boundary`)**: Added `ErrorBoundary.tsx` wrapping protected routes in `App.tsx` with retry recovery and Vitest coverage.
+  - **PR #97 (`feat/frontend-accessibility-aria`)**: Added descriptive `aria-label`, `aria-expanded`, and `aria-pressed` accessibility attributes across `Layout.tsx` controls.
+  - **PR #98 (`feat/reports-date-validation-tests`)**: Added parameterized report preview, CSV/PDF export, date filter, and 400 validation suite (`7 passed`).
+  - **PR #99 (`feat/alembic-schema-consistency-test`)**: Added SQLAlchemy `Base.metadata` & live database table/FK/PK integrity test.
+  - **PR #100 (`docs/batch10-final-verification`)**: Fixed schedule window overlap collision in `test_production_machines.py`, synced `API_DOCUMENTATION.md` and `CHANGELOG.md`, and verified full suites (`82 passed` backend `pytest`, `30 passed` frontend `vitest`, `tsc -b && vite build` clean).
+  - **PR #101 (`release/sync-develop-to-main-v2`)**: Promoted verified Batch 5–10 features, tests, and docs from `develop` into `main` (exceeding 100+ closed/merged PRs with 0 open PRs).

@@ -213,3 +213,18 @@ def compute_plant_health_matrix(db: Session) -> Dict[str, Any]:
             }
         )
     return {"factories": matrix}
+
+
+def compute_oee_shift_breakdown(db: Session) -> Dict[str, Any]:
+    """Summarize scheduled workload and utilization impact across morning, afternoon, and night shifts."""
+    schedules = db.query(ProductionSchedule).all()
+    shifts = {}
+    for sname in ("morning", "afternoon", "night"):
+        rows = [s for s in schedules if s.shift_name == sname]
+        avg_impact = round(sum(s.utilization_impact_pct for s in rows) / len(rows), 2) if rows else 0.0
+        shifts[sname] = {
+            "scheduled_runs": len(rows),
+            "allocated_units": sum(s.allocated_units for s in rows),
+            "avg_utilization_impact_pct": avg_impact,
+        }
+    return {"total_schedules": len(schedules), "by_shift": shifts}

@@ -1,5 +1,6 @@
 """Employee & Workforce Management APIs: Employees, Shifts, Attendance, Productivity."""
 
+from datetime import date, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -8,15 +9,26 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_current_user, require_permissions
 from app.models.auth import User
-from app.models.organization import AttendanceRecord, Department, Employee, ShiftSchedule
+from app.models.organization import (
+    AttendanceRecord,
+    Department,
+    Employee,
+    OperatorCertification,
+    ShiftSchedule,
+    TrainingSession,
+)
 from app.schemas.organizations import (
     AttendanceCreate,
     AttendanceOut,
+    CertificationCreate,
+    CertificationOut,
     EmployeeCreate,
     EmployeeOut,
     EmployeeUpdate,
     ShiftCreate,
     ShiftOut,
+    TrainingSessionCreate,
+    TrainingSessionOut,
 )
 from app.services.audit_service import log_audit
 
@@ -216,3 +228,123 @@ def department_productivity_analytics(db: Session = Depends(get_db), _current_us
             }
         )
     return {"items": items}
+
+
+@router.get("/certifications", response_model=List[CertificationOut])
+def list_certifications(
+    employee_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    query = db.query(OperatorCertification)
+    if employee_id is not None:
+        query = query.filter(OperatorCertification.employee_id == employee_id)
+    return query.order_by(OperatorCertification.expires_on.asc()).all()
+
+
+@router.post("/certifications", response_model=CertificationOut, status_code=status.HTTP_201_CREATED)
+def create_certification(
+    payload: CertificationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("workforce:write")),
+):
+    if not db.query(Employee).filter(Employee.id == payload.employee_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
+    cert_status = "expired" if payload.expires_on < date.today() else "active"
+    cert = OperatorCertification(**payload.model_dump(), status=cert_status)
+    db.add(cert)
+    log_audit(
+        db,
+        action="certification_issued",
+        entity_type="operator_certification",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"employee_id": payload.employee_id, "certification": payload.certification_name},
+    )
+    db.commit()
+    db.refresh(cert)
+    return cert
+
+
+@router.get("/certifications/expiring", response_model=List[CertificationOut])
+def list_expiring_certifications(
+    within_days: int = Query(default=30, ge=1, le=365),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    cutoff = date.today() + timedelta(days=within_days)
+    return (
+        db.query(OperatorCertification)
+        .filter(OperatorCertification.expires_on <= cutoff)
+        .order_by(OperatorCertification.expires_on.asc())
+        .all()
+    )
+
+
+@router.get("/training", response_model=List[TrainingSessionOut])
+def list_training_sessions(
+    employee_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    query = db.query(TrainingSession)
+    if employee_id is not None:
+        query = query.filter(TrainingSession.employee_id == employee_id)
+    return query.order_by(TrainingSession.session_date.desc()).all()
+
+
+@router.post("/training", response_model=TrainingSessionOut, status_code=status.HTTP_201_CREATED)
+def record_training_session(
+    payload: TrainingSessionCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("workforce:write")),
+):
+    if not db.query(Employee).filter(Employee.id == payload.employee_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
+    session = TrainingSession(**payload.model_dump())
+    db.add(session)
+    log_audit(
+        db,
+        action="training_logged",
+        entity_type="training_session",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"employee_id": payload.employee_id, "course": payload.course_title},
+    )
+    db.commit()
+    db.refresh(session)
+    return session
+
+
+@router.get("/employees/{emp_id}/summary")
+def get_employee_summary(
+    emp_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return attendance, shift, overtime, certification, and training metrics for a single employee."""
+    emp = db.query(Employee).filter(Employee.id == emp_id).first()
+    if not emp:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
+
+    shifts = db.query(ShiftSchedule).filter(ShiftSchedule.employee_id == emp_id).all()
+    att = db.query(AttendanceRecord).filter(AttendanceRecord.employee_id == emp_id).all()
+    certs = db.query(OperatorCertification).filter(OperatorCertification.employee_id == emp_id).all()
+    trainings = db.query(TrainingSession).filter(TrainingSession.employee_id == emp_id).all()
+
+    present = sum(1 for a in att if a.status in ("present", "late"))
+    return {
+        "employee_id": emp.id,
+        "employee_code": emp.employee_code,
+        "full_name": emp.full_name,
+        "job_title": emp.job_title,
+        "status": emp.status,
+        "productivity_score": emp.productivity_score,
+        "shift_count": len(shifts),
+        "attendance_rate_pct": round((present / len(att)) * 100.0, 2) if att else 100.0,
+        "total_hours_worked": round(sum(a.hours_worked for a in att), 2),
+        "total_overtime_hours": round(sum(a.overtime_hours for a in att), 2),
+        "total_units_produced": sum(a.units_produced for a in att),
+        "active_certifications": sum(1 for c in certs if c.status == "active"),
+        "passed_trainings": sum(1 for t in trainings if t.passed),
+    }

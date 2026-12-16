@@ -14,12 +14,24 @@ export const WorkforcePage: React.FC = () => {
   const [attendance, setAttendance] = useState<any[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [deptPerf, setDeptPerf] = useState<any[]>([]);
+  const [certs, setCerts] = useState<any[]>([]);
+  const [trainingLogs, setTrainingLogs] = useState<any[]>([]);
+  const [shiftCoverage, setShiftCoverage] = useState<{ total_assignments: number; unique_operators_by_shift: Record<string, number> } | null>(null);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showEmpModal, setShowEmpModal] = useState(false);
   const [showShiftModal, setShowShiftModal] = useState(false);
   const [showAttModal, setShowAttModal] = useState(false);
+  const [showCertModal, setShowCertModal] = useState(false);
+
+  const [certForm, setCertForm] = useState({
+    employee_id: 1,
+    certification_name: "ISO Lockout-Tagout",
+    machine_category: "CNC",
+    issued_on: new Date().toISOString().slice(0, 10),
+    expires_on: new Date(Date.now() + 365 * 86400 * 1000).toISOString().slice(0, 10),
+  });
 
   const [shiftForm, setShiftForm] = useState({
     employee_id: 1,
@@ -54,13 +66,16 @@ export const WorkforcePage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [e, s, d, a, att, dp] = await Promise.all([
+      const [e, s, d, a, att, dp, crts, trs, cov] = await Promise.all([
         apiRequest<Employee[]>("/workforce/employees"),
         apiRequest<ShiftSchedule[]>("/workforce/shifts"),
         apiRequest<Department[]>("/organizations/departments"),
         apiRequest<any>("/workforce/analytics"),
         apiRequest<any[]>("/workforce/attendance"),
         apiRequest<{ items: any[] }>("/workforce/analytics/departments"),
+        apiRequest<any[]>("/workforce/certifications").catch(() => []),
+        apiRequest<any[]>("/workforce/training").catch(() => []),
+        apiRequest<any>("/workforce/shifts/coverage").catch(() => null),
       ]);
       setEmployees(e);
       setShifts(s);
@@ -68,10 +83,14 @@ export const WorkforcePage: React.FC = () => {
       setAnalytics(a);
       setAttendance(att);
       setDeptPerf(dp.items || []);
+      setCerts(crts || []);
+      setTrainingLogs(trs || []);
+      if (cov?.unique_operators_by_shift) setShiftCoverage(cov);
       if (d.length) setEmpForm((f) => ({ ...f, department_id: d[0].id }));
       if (e.length) {
         setShiftForm((sf) => ({ ...sf, employee_id: e[0].id }));
         setAttForm((af) => ({ ...af, employee_id: e[0].id }));
+        setCertForm((cf) => ({ ...cf, employee_id: e[0].id }));
       }
     } catch (err: any) {
       setError(err.message);
@@ -111,6 +130,13 @@ export const WorkforcePage: React.FC = () => {
     loadAll();
   };
 
+  const issueCert = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await apiRequest("/workforce/certifications", { method: "POST", body: JSON.stringify(certForm) });
+    setShowCertModal(false);
+    loadAll();
+  };
+
   if (loading && !analytics) return <LoadingState />;
   if (error) return <ErrorBanner message={error} onRetry={loadAll} />;
 
@@ -125,6 +151,9 @@ export const WorkforcePage: React.FC = () => {
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setShowAttModal(true)} className="btn-secondary">
               <ClipboardCheck className="w-4 h-4" /> Log Attendance
+            </button>
+            <button onClick={() => setShowCertModal(true)} className="btn-secondary">
+              <Plus className="w-4 h-4" /> Issue Certification
             </button>
             <button onClick={() => setShowShiftModal(true)} className="btn-secondary">
               <Calendar className="w-4 h-4" /> Assign Shift
@@ -190,7 +219,16 @@ export const WorkforcePage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div>
-          <h2 className="text-lg font-semibold mb-3">Shift Allocations</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="text-lg font-semibold">Shift Allocations</h2>
+            {shiftCoverage && (
+              <div className="flex gap-2 text-xs">
+                <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700">AM: {shiftCoverage.unique_operators_by_shift.morning || 0}</span>
+                <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700">PM: {shiftCoverage.unique_operators_by_shift.afternoon || 0}</span>
+                <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">Night: {shiftCoverage.unique_operators_by_shift.night || 0}</span>
+              </div>
+            )}
+          </div>
           <DataTable
             data={shifts}
             pageSize={6}
@@ -218,6 +256,71 @@ export const WorkforcePage: React.FC = () => {
           />
         </div>
       </div>
+
+      {(certs.length > 0 || trainingLogs.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div>
+            <h2 className="text-lg font-semibold mb-3">Operator Certifications & Expiry</h2>
+            <DataTable
+              data={certs}
+              pageSize={5}
+              columns={[
+                { key: "emp", header: "Emp", render: (c) => `#${c.employee_id}` },
+                { key: "name", header: "Certification", render: (c) => <span className="font-semibold">{c.certification_name}</span> },
+                { key: "cat", header: "Category", render: (c) => c.machine_category },
+                { key: "exp", header: "Expires", render: (c) => c.expires_on },
+                { key: "st", header: "Status", render: (c) => <StatusBadge value={c.status} /> },
+              ]}
+            />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold mb-3">Workforce Training Sessions</h2>
+            <DataTable
+              data={trainingLogs}
+              pageSize={5}
+              columns={[
+                { key: "emp", header: "Emp", render: (t) => `#${t.employee_id}` },
+                { key: "c", header: "Course", render: (t) => <span className="font-semibold">{t.course_title}</span> },
+                { key: "ins", header: "Instructor", render: (t) => t.instructor },
+                { key: "dt", header: "Date", render: (t) => t.session_date },
+                { key: "p", header: "Result", render: (t) => <StatusBadge value={t.passed ? "passed" : "failed"} /> },
+              ]}
+            />
+          </div>
+        </div>
+      )}
+
+      <Modal open={showCertModal} title="Issue Operator Safety Certification" onClose={() => setShowCertModal(false)}>
+        <form onSubmit={issueCert} className="space-y-3">
+          <div>
+            <label className="block text-xs font-medium mb-1">Employee</label>
+            <select className="input-field" value={certForm.employee_id} onChange={(e) => setCertForm({ ...certForm, employee_id: Number(e.target.value) })}>
+              {employees.map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium mb-1">Certification Name</label>
+              <input required className="input-field" value={certForm.certification_name} onChange={(e) => setCertForm({ ...certForm, certification_name: e.target.value })} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Machine Category</label>
+              <input required className="input-field" value={certForm.machine_category} onChange={(e) => setCertForm({ ...certForm, machine_category: e.target.value })} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium mb-1">Issued On</label>
+              <input type="date" required className="input-field" value={certForm.issued_on} onChange={(e) => setCertForm({ ...certForm, issued_on: e.target.value })} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium mb-1">Expires On</label>
+              <input type="date" required className="input-field" value={certForm.expires_on} onChange={(e) => setCertForm({ ...certForm, expires_on: e.target.value })} />
+            </div>
+          </div>
+          <button type="submit" className="btn-primary w-full">Save Certification</button>
+        </form>
+      </Modal>
 
       <Modal open={showEmpModal} title="Register Workforce Employee" onClose={() => setShowEmpModal(false)}>
         <form onSubmit={createEmployee} className="space-y-3">

@@ -13,7 +13,7 @@ from app.core.websocket import ws_manager
 from app.models.auth import User
 from app.models.machines import Machine
 from app.models.organization import Factory
-from app.models.production import Product, ProductionBatch, ProductionOrder, ProductionSchedule
+from app.models.production import Product, ProductionBatch, ProductionOrder, ProductionSchedule, RoutingStep
 from app.schemas.common import PaginatedResponse, StatusMessage
 from app.schemas.production import (
     ProductCreate,
@@ -26,6 +26,8 @@ from app.schemas.production import (
     ProductionOrderUpdate,
     ProductionScheduleCreate,
     ProductionScheduleOut,
+    RoutingStepCreate,
+    RoutingStepOut,
 )
 from app.services.audit_service import log_audit
 from app.services.backup_service import rows_to_csv_bytes
@@ -314,6 +316,22 @@ def create_schedule(
     if not machine:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Machine not found")
 
+    if payload.scheduled_end <= payload.scheduled_start:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="scheduled_end must be after scheduled_start")
+
+    req_start = payload.scheduled_start.replace(tzinfo=timezone.utc) if payload.scheduled_start.tzinfo is None else payload.scheduled_start
+    req_end = payload.scheduled_end.replace(tzinfo=timezone.utc) if payload.scheduled_end.tzinfo is None else payload.scheduled_end
+    existing_scheds = (
+        db.query(ProductionSchedule)
+        .filter(ProductionSchedule.machine_id == payload.machine_id, ProductionSchedule.status != "cancelled")
+        .all()
+    )
+    for ex in existing_scheds:
+        ex_start = ex.scheduled_start.replace(tzinfo=timezone.utc) if ex.scheduled_start.tzinfo is None else ex.scheduled_start
+        ex_end = ex.scheduled_end.replace(tzinfo=timezone.utc) if ex.scheduled_end.tzinfo is None else ex.scheduled_end
+        if ex_start < req_end and ex_end > req_start:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Machine already has an overlapping schedule in this window")
+
     hours = max((payload.scheduled_end - payload.scheduled_start).total_seconds() / 3600.0, 1.0)
     capacity = max(machine.rated_capacity_per_hour * hours, 1.0)
     impact = round(min(100.0, (payload.allocated_units / capacity) * 100.0), 1)
@@ -393,6 +411,53 @@ def create_batch(
         user_id=current_user.id,
         username=current_user.username,
         details={"batch_number": batch.batch_number, "produced": batch.quantity_produced},
+    )
+    db.commit()
+    db.refresh(batch)
+    return batch
+
+
+ALLOWED_BATCH_TRANSITIONS = {
+    "in_production": {"qc_pending", "quarantined"},
+    "qc_pending": {"approved", "quarantined", "in_production"},
+    "quarantined": {"qc_pending", "approved"},
+    "approved": {"quarantined"},
+}
+
+
+@router.patch("/batches/{batch_id}/status", response_model=ProductionBatchOut)
+def transition_batch_status(
+    batch_id: int,
+    new_status: str = Query(..., alias="status", pattern="^(in_production|qc_pending|approved|quarantined)$"),
+    reason: Optional[str] = Query(default=None, max_length=255),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("production:write")),
+):
+    """Transition a production batch through validated QC lifecycle states with audit trail."""
+    batch = db.query(ProductionBatch).filter(ProductionBatch.id == batch_id).first()
+    if not batch:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Production batch not found")
+
+    if new_status == batch.status:
+        return batch
+
+    allowed = ALLOWED_BATCH_TRANSITIONS.get(batch.status, set())
+    if new_status not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot transition batch from '{batch.status}' to '{new_status}'",
+        )
+
+    previous_status = batch.status
+    batch.status = new_status
+    log_audit(
+        db,
+        action="batch_status_transition",
+        entity_type="production_batch",
+        entity_id=batch.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"from": previous_status, "to": new_status, "reason": reason},
     )
     db.commit()
     db.refresh(batch)
@@ -546,4 +611,74 @@ def get_production_scrap_analytics(
         "scrap_rate_pct": scrap_rate_pct,
         "total_scrap_cost_usd": round(total_scrap_cost, 2),
         "top_scrap_orders": order_rows[:10],
+    }
+
+
+@router.get("/products/{product_id}/routing", response_model=List[RoutingStepOut])
+def get_product_routing(
+    product_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    if not db.query(Product).filter(Product.id == product_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    return db.query(RoutingStep).filter(RoutingStep.product_id == product_id).order_by(RoutingStep.sequence_no.asc()).all()
+
+
+@router.post("/products/{product_id}/routing", response_model=RoutingStepOut, status_code=status.HTTP_201_CREATED)
+def add_product_routing_step(
+    product_id: int,
+    payload: RoutingStepCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("production:write")),
+):
+    if not db.query(Product).filter(Product.id == product_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    step = RoutingStep(product_id=product_id, **payload.model_dump())
+    db.add(step)
+    log_audit(
+        db,
+        action="routing_step_created",
+        entity_type="routing_step",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"product_id": product_id, "operation": payload.operation_name, "seq": payload.sequence_no},
+    )
+    db.commit()
+    db.refresh(step)
+    return step
+
+
+@router.get("/orders/{order_id}/cycle-estimate")
+def get_order_cycle_estimate(
+    order_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Estimate setup and runtime hours for a production order from its product routing."""
+    order = db.query(ProductionOrder).options(joinedload(ProductionOrder.product)).filter(ProductionOrder.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Production order not found")
+
+    steps = db.query(RoutingStep).filter(RoutingStep.product_id == order.product_id).order_by(RoutingStep.sequence_no.asc()).all()
+    if steps:
+        total_setup_min = round(sum(s.setup_minutes for s in steps), 2)
+        run_per_unit_min = round(sum(s.run_minutes_per_unit for s in steps), 2)
+        source = "routing_steps"
+    else:
+        total_setup_min = 0.0
+        run_per_unit_min = order.product.standard_cycle_time_min if order.product else 2.5
+        source = "product_standard_cycle"
+
+    total_run_min = round(run_per_unit_min * order.target_quantity, 2)
+    total_hours = round((total_setup_min + total_run_min) / 60.0, 2)
+    return {
+        "order_id": order.id,
+        "order_number": order.order_number,
+        "target_quantity": order.target_quantity,
+        "routing_step_count": len(steps),
+        "source": source,
+        "total_setup_minutes": total_setup_min,
+        "run_minutes_per_unit": run_per_unit_min,
+        "total_estimated_hours": total_hours,
     }

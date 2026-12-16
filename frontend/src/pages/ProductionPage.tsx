@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Calendar, Download, Layers, Plus, Trash2, Upload } from "lucide-react";
+import { Calendar, Clock, Download, Layers, Plus, Trash2, Upload } from "lucide-react";
 import { apiRequest, downloadFile } from "../api/client";
 import { DataTable, ErrorBanner, HorizontalBarChart, KpiCard, LoadingState, Modal, StatusBadge } from "../components/UI";
 import { useAuth } from "../context/AuthContext";
@@ -17,6 +17,15 @@ export const ProductionPage: React.FC = () => {
   const [schedules, setSchedules] = useState<any[]>([]);
   const [capacity, setCapacity] = useState<any[]>([]);
   const [scrapStats, setScrapStats] = useState<any>(null);
+  const [cycleEstimate, setCycleEstimate] = useState<{
+    order_number: string;
+    target_quantity: number;
+    routing_step_count: number;
+    source: string;
+    total_setup_minutes: number;
+    run_minutes_per_unit: number;
+    total_estimated_hours: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -162,6 +171,11 @@ export const ProductionPage: React.FC = () => {
     loadAll();
   };
 
+  const inspectCycleEstimate = async (orderId: number) => {
+    const res = await apiRequest<any>(`/production/orders/${orderId}/cycle-estimate`);
+    setCycleEstimate(res);
+  };
+
   const handleCsvImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -263,6 +277,18 @@ export const ProductionPage: React.FC = () => {
           { key: "stat", header: "Status", render: (o) => <StatusBadge value={o.status} /> },
           { key: "due", header: "Due Date", render: (o) => new Date(o.due_date).toLocaleDateString() },
           {
+            key: "est",
+            header: "Cycle Est.",
+            render: (o) => (
+              <button
+                onClick={() => inspectCycleEstimate(o.id)}
+                className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
+              >
+                <Clock className="w-3 h-3" /> Estimate
+              </button>
+            ),
+          },
+          {
             key: "act",
             header: "Actions",
             render: (o) =>
@@ -300,6 +326,20 @@ export const ProductionPage: React.FC = () => {
       />
 
       {/* Batches & Schedules */}
+      <Modal
+        open={!!cycleEstimate}
+        title={`Order Cycle Estimate${cycleEstimate ? ` — ${cycleEstimate.order_number}` : ""}`}
+        onClose={() => setCycleEstimate(null)}
+      >
+        {cycleEstimate && (
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <KpiCard label="Total Est. Runtime" value={`${cycleEstimate.total_estimated_hours} h`} accent="blue" />
+            <KpiCard label="Total Setup Time" value={`${cycleEstimate.total_setup_minutes} min`} accent="amber" />
+            <KpiCard label="Run Min / Unit" value={`${cycleEstimate.run_minutes_per_unit} min`} accent="emerald" />
+            <KpiCard label="Routing Steps" value={cycleEstimate.routing_step_count} sublabel={cycleEstimate.source} accent="blue" />
+          </div>
+        )}
+      </Modal>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div>
           <h2 className="text-lg font-semibold mb-3">Production Batches</h2>

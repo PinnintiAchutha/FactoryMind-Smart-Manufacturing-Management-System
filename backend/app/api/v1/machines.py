@@ -10,8 +10,10 @@ from app.core.database import get_db
 from app.core.security import get_current_user, require_permissions
 from app.core.websocket import ws_manager
 from app.models.auth import User
-from app.models.machines import DowntimeRecord, Machine, MachineSensorReading
+from app.models.machines import CalibrationRecord, DowntimeRecord, Machine, MachineSensorReading
 from app.schemas.machines import (
+    CalibrationCreate,
+    CalibrationOut,
     DowntimeCreate,
     DowntimeOut,
     MachineCreate,
@@ -276,3 +278,93 @@ def list_anomalous_sensor_readings(
         .limit(limit)
         .all()
     )
+
+
+@router.get("/{machine_id}/calibrations", response_model=List[CalibrationOut])
+def list_machine_calibrations(
+    machine_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    if not db.query(Machine).filter(Machine.id == machine_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Machine not found")
+    return (
+        db.query(CalibrationRecord)
+        .filter(CalibrationRecord.machine_id == machine_id)
+        .order_by(CalibrationRecord.calibrated_at.desc())
+        .all()
+    )
+
+
+@router.post("/{machine_id}/calibrations", response_model=CalibrationOut, status_code=status.HTTP_201_CREATED)
+def log_machine_calibration(
+    machine_id: int,
+    payload: CalibrationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("machines:write")),
+):
+    machine = db.query(Machine).filter(Machine.id == machine_id).first()
+    if not machine:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Machine not found")
+    record = CalibrationRecord(machine_id=machine_id, **payload.model_dump())
+    db.add(record)
+    if not payload.passed:
+        machine.failure_risk_level = "high"
+    log_audit(
+        db,
+        action="machine_calibrated",
+        entity_type="calibration_record",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"machine_id": machine_id, "passed": payload.passed, "deviation_pct": payload.deviation_pct},
+    )
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+@router.get("/calibrations/overdue", response_model=List[CalibrationOut])
+def list_overdue_calibrations(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    now = datetime.now(timezone.utc)
+    return (
+        db.query(CalibrationRecord)
+        .filter((CalibrationRecord.due_date < now) | (CalibrationRecord.passed.is_(False)))
+        .order_by(CalibrationRecord.due_date.asc())
+        .all()
+    )
+
+
+@router.get("/analytics/maintenance-due")
+def list_machines_due_for_maintenance(
+    health_threshold: float = Query(65.0, ge=0.0, le=100.0),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Identify machines overdue for scheduled maintenance or below acceptable health/risk thresholds."""
+    now = datetime.now(timezone.utc)
+    machines = db.query(Machine).order_by(Machine.health_score.asc()).all()
+    due_list = []
+    for m in machines:
+        next_due = (
+            m.next_maintenance_due.replace(tzinfo=timezone.utc)
+            if m.next_maintenance_due and m.next_maintenance_due.tzinfo is None
+            else m.next_maintenance_due
+        )
+        overdue = bool(next_due and next_due <= now)
+        degraded = m.health_score < health_threshold or m.failure_risk_level in ("high", "critical")
+        if overdue or degraded:
+            due_list.append(
+                {
+                    "machine_id": m.id,
+                    "machine_code": m.machine_code,
+                    "name": m.name,
+                    "health_score": m.health_score,
+                    "failure_risk_level": m.failure_risk_level,
+                    "overdue_schedule": overdue,
+                    "next_maintenance_due": next_due.isoformat() if next_due else None,
+                }
+            )
+    return {"due_count": len(due_list), "items": due_list}

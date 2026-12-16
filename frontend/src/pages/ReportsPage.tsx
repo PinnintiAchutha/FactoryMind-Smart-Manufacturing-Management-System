@@ -19,6 +19,7 @@ export const ReportsPage: React.FC = () => {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [factories, setFactories] = useState<Factory[]>([]);
+  const [catalog, setCatalog] = useState<{ report_type: string; title: string; description?: string }[]>([]);
   const [preview, setPreview] = useState<{ title: string; headers: string[]; rows: any[][]; row_count: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,12 +37,14 @@ export const ReportsPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [facs, rep] = await Promise.all([
+      const [facs, rep, cat] = await Promise.all([
         apiRequest<Factory[]>("/organizations/factories"),
         apiRequest<any>(`/reports/${reportType}${queryString}`),
+        apiRequest<{ reports: any[] }>("/reports").catch(() => ({ reports: [] })),
       ]);
       setFactories(facs);
       setPreview(rep);
+      if (Array.isArray(cat?.reports) && cat.reports.length > 0) setCatalog(cat.reports);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -198,9 +201,14 @@ export const ReportsPage: React.FC = () => {
             )}
             <div className="card-surface overflow-hidden">
               <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h2 className="font-semibold text-sm">{preview.title}</h2>
+                <div>
+                  <h2 className="font-semibold text-sm">{preview.title}</h2>
+                  {catalog.find((c) => c.report_type === reportType)?.description && (
+                    <p className="text-[11px] text-slate-400">{catalog.find((c) => c.report_type === reportType)?.description}</p>
+                  )}
+                </div>
                 <span className="text-xs text-slate-500 flex items-center gap-1">
-                  <Download className="w-3.5 h-3.5" /> {preview.row_count} rows
+                  <Download className="w-3.5 h-3.5" /> {preview.row_count} rows · {catalog.length || REPORT_TYPES.length} templates
                 </span>
               </div>
               <div className="overflow-x-auto">

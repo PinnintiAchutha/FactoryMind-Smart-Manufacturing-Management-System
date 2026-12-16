@@ -212,6 +212,40 @@ def get_bom_costing(bom_id: int, db: Session = Depends(get_db), _current_user: U
     }
 
 
+@router.post("/boms/{bom_id}/activate", response_model=BOMOut)
+def activate_bom_version(
+    bom_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("production:write")),
+):
+    """Activate a BOM revision and deactivate sibling versions for the same product."""
+    bom = (
+        db.query(BillOfMaterials)
+        .options(joinedload(BillOfMaterials.product), joinedload(BillOfMaterials.items).joinedload(BOMItem.raw_material))
+        .filter(BillOfMaterials.id == bom_id)
+        .first()
+    )
+    if not bom:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="BOM not found")
+
+    db.query(BillOfMaterials).filter(BillOfMaterials.product_id == bom.product_id, BillOfMaterials.id != bom.id).update(
+        {"is_active": False}, synchronize_session=False
+    )
+    bom.is_active = True
+    log_audit(
+        db,
+        action="bom_activated",
+        entity_type="bill_of_materials",
+        entity_id=bom.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"product_id": bom.product_id, "version": bom.version},
+    )
+    db.commit()
+    db.refresh(bom)
+    return _serialize_bom(bom)
+
+
 @router.get("/runs", response_model=List[MRPRunOut])
 def list_mrp_runs(
     limit: int = Query(20, ge=1, le=100),

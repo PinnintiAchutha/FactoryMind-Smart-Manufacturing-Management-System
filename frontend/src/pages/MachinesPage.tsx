@@ -15,6 +15,9 @@ export const MachinesPage: React.FC = () => {
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [fleetAnomalies, setFleetAnomalies] = useState<SensorReading[]>([]);
   const [maintCosts, setMaintCosts] = useState<any>(null);
+  const [spareParts, setSpareParts] = useState<any[]>([]);
+  const [mtbfList, setMtbfList] = useState<any[]>([]);
+  const [overdueCals, setOverdueCals] = useState<any[]>([]);
   const [factories, setFactories] = useState<Factory[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [selectedMachine, setSelectedMachine] = useState<Machine | null>(null);
@@ -70,7 +73,7 @@ export const MachinesPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [mRes, mrRes, recRes, fRes, dRes, anomRes, costRes] = await Promise.all([
+      const [mRes, mrRes, recRes, fRes, dRes, anomRes, costRes, spRes, mtbfRes, calRes] = await Promise.all([
         apiRequest<Machine[]>("/machines"),
         apiRequest<MaintenanceRecord[]>("/maintenance"),
         apiRequest<{ items: any[] }>("/maintenance/recommendations"),
@@ -78,6 +81,9 @@ export const MachinesPage: React.FC = () => {
         apiRequest<Department[]>("/organizations/departments"),
         apiRequest<SensorReading[]>("/machines/sensors/anomalies?limit=12"),
         apiRequest<any>("/maintenance/analytics/costs"),
+        apiRequest<any[]>("/maintenance/spare-parts").catch(() => []),
+        apiRequest<{ items: any[] }>("/maintenance/analytics/mtbf").catch(() => ({ items: [] })),
+        apiRequest<any[]>("/machines/calibrations/overdue").catch(() => []),
       ]);
       setMachines(mRes);
       setMaintenance(mrRes);
@@ -86,6 +92,9 @@ export const MachinesPage: React.FC = () => {
       setDepartments(dRes);
       setFleetAnomalies(anomRes);
       setMaintCosts(costRes);
+      setSpareParts(spRes || []);
+      setMtbfList(mtbfRes?.items || []);
+      setOverdueCals(calRes || []);
       if (mRes.length) {
         setSensorForm((s) => ({ ...s, machine_id: mRes[0].id }));
         setMaintForm((m) => ({ ...m, machine_id: mRes[0].id }));
@@ -337,6 +346,37 @@ export const MachinesPage: React.FC = () => {
           ]}
         />
       </div>
+
+      {(spareParts.length > 0 || mtbfList.length > 0 || overdueCals.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div>
+            <h2 className="text-lg font-semibold mb-3">MRO Spare Parts Stock</h2>
+            <DataTable
+              data={spareParts}
+              pageSize={5}
+              columns={[
+                { key: "pn", header: "Part #", render: (p) => <span className="font-semibold">{p.part_number}</span> },
+                { key: "n", header: "Component", render: (p) => p.name },
+                { key: "q", header: "On Hand", render: (p) => `${p.quantity_on_hand} (min ${p.reorder_point})` },
+                { key: "c", header: "Unit Cost", render: (p) => `$${p.unit_cost_usd}` },
+              ]}
+            />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold mb-3">Reliability (MTBF / MTTR) & Overdue Calibrations ({overdueCals.length})</h2>
+            <DataTable
+              data={mtbfList}
+              pageSize={5}
+              columns={[
+                { key: "mc", header: "Machine", render: (r) => <span className="font-semibold">{r.machine_code}</span> },
+                { key: "fl", header: "Failures", render: (r) => r.failure_events },
+                { key: "mtbf", header: "MTBF", render: (r) => `${r.mtbf_hours} h` },
+                { key: "mttr", header: "MTTR", render: (r) => `${r.mttr_hours} h` },
+              ]}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Modals */}
       <Modal open={showMachineModal} title="Register Industrial Machine" onClose={() => setShowMachineModal(false)}>

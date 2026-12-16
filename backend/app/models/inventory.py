@@ -168,3 +168,51 @@ class PurchaseOrderItem(Base):
 
     purchase_order: Mapped[PurchaseOrder] = relationship("PurchaseOrder", back_populates="items")
     raw_material: Mapped[RawMaterial] = relationship("RawMaterial", back_populates="purchase_order_items")
+
+
+class StockTransfer(Base, TimestampMixin):
+    """Inter-warehouse or inter-factory raw material stock transfer request."""
+
+    __tablename__ = "stock_transfers"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    transfer_number: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    source_warehouse_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("warehouses.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    destination_warehouse_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("warehouses.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    raw_material_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("raw_materials.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    quantity: Mapped[float] = mapped_column(Float, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False, index=True)
+    requested_by: Mapped[str] = mapped_column(String(80), default="system", nullable=False)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class SupplierQuote(Base, TimestampMixin):
+    """Supplier Request-for-Quote (RFQ) pricing and lead-time bid."""
+
+    __tablename__ = "supplier_quotes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    quote_code: Mapped[str] = mapped_column(String(48), unique=True, nullable=False, index=True)
+    supplier_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("suppliers.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    raw_material_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("raw_materials.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    unit_price_usd: Mapped[float] = mapped_column(Float, nullable=False)
+    lead_time_days: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
+    min_order_qty: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="active", nullable=False, index=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    supplier: Mapped[Supplier] = relationship("Supplier")
+    raw_material: Mapped[RawMaterial] = relationship("RawMaterial")
+

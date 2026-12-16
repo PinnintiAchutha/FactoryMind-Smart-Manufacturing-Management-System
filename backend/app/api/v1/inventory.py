@@ -16,7 +16,9 @@ from app.models.inventory import (
     PurchaseOrderItem,
     RawMaterial,
     StockMovement,
+    StockTransfer,
     Supplier,
+    SupplierQuote,
     Warehouse,
 )
 from app.schemas.inventory import (
@@ -28,6 +30,10 @@ from app.schemas.inventory import (
     RawMaterialOut,
     StockMovementCreate,
     StockMovementOut,
+    StockTransferCreate,
+    StockTransferOut,
+    SupplierQuoteCreate,
+    SupplierQuoteOut,
     SupplierCreate,
     SupplierOut,
     WarehouseCreate,
@@ -366,6 +372,33 @@ def receive_purchase_order(
     return db.query(PurchaseOrder).options(joinedload(PurchaseOrder.items)).filter(PurchaseOrder.id == po.id).first()
 
 
+@router.post("/purchase-orders/{po_id}/cancel", response_model=PurchaseOrderOut)
+def cancel_purchase_order(
+    po_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory:write")),
+):
+    """Cancel an open or draft purchase order before warehouse receipt."""
+    po = db.query(PurchaseOrder).options(joinedload(PurchaseOrder.items)).filter(PurchaseOrder.id == po_id).first()
+    if not po:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Purchase order not found")
+    if po.status in ("received", "cancelled"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Cannot cancel purchase order in '{po.status}' status")
+
+    po.status = "cancelled"
+    log_audit(
+        db,
+        action="purchase_order_cancelled",
+        entity_type="purchase_order",
+        entity_id=po.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"po_number": po.po_number},
+    )
+    db.commit()
+    return db.query(PurchaseOrder).options(joinedload(PurchaseOrder.items)).filter(PurchaseOrder.id == po.id).first()
+
+
 @router.get("/valuation")
 def get_inventory_valuation(db: Session = Depends(get_db), _current_user: User = Depends(get_current_user)):
     """Compute inventory valuation grouped by warehouse and material category."""
@@ -480,3 +513,242 @@ def get_warehouses_summary(db: Session = Depends(get_db), _current_user: User = 
             }
         )
     return {"items": summary}
+
+
+@router.get("/transfers", response_model=List[StockTransferOut])
+def list_stock_transfers(
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    query = db.query(StockTransfer)
+    if status_filter:
+        query = query.filter(StockTransfer.status == status_filter)
+    return query.order_by(StockTransfer.id.desc()).all()
+
+
+@router.post("/transfers", response_model=StockTransferOut, status_code=status.HTTP_201_CREATED)
+def create_stock_transfer(
+    payload: StockTransferCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory:write")),
+):
+    if payload.source_warehouse_id == payload.destination_warehouse_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Source and destination warehouses must differ")
+    if not db.query(Warehouse).filter(Warehouse.id == payload.source_warehouse_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Source warehouse not found")
+    if not db.query(Warehouse).filter(Warehouse.id == payload.destination_warehouse_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Destination warehouse not found")
+    if not db.query(RawMaterial).filter(RawMaterial.id == payload.raw_material_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Raw material not found")
+
+    src_item = (
+        db.query(InventoryItem)
+        .filter(
+            InventoryItem.warehouse_id == payload.source_warehouse_id,
+            InventoryItem.raw_material_id == payload.raw_material_id,
+        )
+        .first()
+    )
+    if not src_item or src_item.quantity_on_hand < payload.quantity:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient source warehouse stock")
+
+    tr_num = f"TRF-{datetime.now(timezone.utc).strftime('%y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
+    transfer = StockTransfer(
+        transfer_number=tr_num,
+        source_warehouse_id=payload.source_warehouse_id,
+        destination_warehouse_id=payload.destination_warehouse_id,
+        raw_material_id=payload.raw_material_id,
+        quantity=payload.quantity,
+        status="pending",
+        requested_by=current_user.username,
+        notes=payload.notes,
+    )
+    db.add(transfer)
+    log_audit(
+        db,
+        action="stock_transfer_created",
+        entity_type="stock_transfer",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"transfer_number": tr_num, "qty": payload.quantity},
+    )
+    db.commit()
+    db.refresh(transfer)
+    return transfer
+
+
+@router.post("/transfers/{transfer_id}/complete", response_model=StockTransferOut)
+def complete_stock_transfer(
+    transfer_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory:write")),
+):
+    transfer = db.query(StockTransfer).filter(StockTransfer.id == transfer_id).first()
+    if not transfer:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transfer not found")
+    if transfer.status == "completed":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Transfer already completed")
+
+    src_item = (
+        db.query(InventoryItem)
+        .filter(
+            InventoryItem.warehouse_id == transfer.source_warehouse_id,
+            InventoryItem.raw_material_id == transfer.raw_material_id,
+        )
+        .first()
+    )
+    if not src_item or src_item.quantity_on_hand < transfer.quantity:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient source stock to complete transfer")
+
+    dest_item = (
+        db.query(InventoryItem)
+        .filter(
+            InventoryItem.warehouse_id == transfer.destination_warehouse_id,
+            InventoryItem.raw_material_id == transfer.raw_material_id,
+        )
+        .first()
+    )
+    if not dest_item:
+        dest_item = InventoryItem(
+            warehouse_id=transfer.destination_warehouse_id,
+            raw_material_id=transfer.raw_material_id,
+            quantity_on_hand=0.0,
+        )
+        db.add(dest_item)
+        db.flush()
+
+    src_item.quantity_on_hand -= transfer.quantity
+    dest_item.quantity_on_hand += transfer.quantity
+
+    db.add(
+        StockMovement(
+            inventory_item_id=src_item.id,
+            movement_type="outbound",
+            quantity=transfer.quantity,
+            reference_number=transfer.transfer_number,
+            notes=f"Transfer out to WH#{transfer.destination_warehouse_id}",
+            performed_by=current_user.username,
+        )
+    )
+    db.add(
+        StockMovement(
+            inventory_item_id=dest_item.id,
+            movement_type="inbound",
+            quantity=transfer.quantity,
+            reference_number=transfer.transfer_number,
+            notes=f"Transfer in from WH#{transfer.source_warehouse_id}",
+            performed_by=current_user.username,
+        )
+    )
+
+    transfer.status = "completed"
+    transfer.completed_at = datetime.now(timezone.utc)
+    log_audit(
+        db,
+        action="stock_transfer_completed",
+        entity_type="stock_transfer",
+        entity_id=transfer.id,
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"transfer_number": transfer.transfer_number},
+    )
+    db.commit()
+    db.refresh(transfer)
+    return transfer
+
+
+@router.get("/quotes", response_model=List[SupplierQuoteOut])
+def list_supplier_quotes(
+    raw_material_id: Optional[int] = None,
+    supplier_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    query = db.query(SupplierQuote)
+    if raw_material_id is not None:
+        query = query.filter(SupplierQuote.raw_material_id == raw_material_id)
+    if supplier_id is not None:
+        query = query.filter(SupplierQuote.supplier_id == supplier_id)
+    return query.order_by(SupplierQuote.unit_price_usd.asc()).all()
+
+
+@router.post("/quotes", response_model=SupplierQuoteOut, status_code=status.HTTP_201_CREATED)
+def create_supplier_quote(
+    payload: SupplierQuoteCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permissions("inventory:write")),
+):
+    if not db.query(Supplier).filter(Supplier.id == payload.supplier_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Supplier not found")
+    if not db.query(RawMaterial).filter(RawMaterial.id == payload.raw_material_id).first():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Raw material not found")
+
+    code = payload.quote_code or f"RFQ-{datetime.now(timezone.utc).strftime('%y%m')}-{uuid.uuid4().hex[:5].upper()}"
+    if db.query(SupplierQuote).filter(SupplierQuote.quote_code == code).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Quote code already exists")
+
+    quote = SupplierQuote(
+        quote_code=code,
+        supplier_id=payload.supplier_id,
+        raw_material_id=payload.raw_material_id,
+        unit_price_usd=payload.unit_price_usd,
+        lead_time_days=payload.lead_time_days,
+        min_order_qty=payload.min_order_qty,
+        valid_until=payload.valid_until,
+        notes=payload.notes,
+    )
+    db.add(quote)
+    log_audit(
+        db,
+        action="supplier_quote_created",
+        entity_type="supplier_quote",
+        user_id=current_user.id,
+        username=current_user.username,
+        details={"quote_code": code, "unit_price_usd": payload.unit_price_usd},
+    )
+    db.commit()
+    db.refresh(quote)
+    return quote
+
+
+@router.get("/quotes/compare/{raw_material_id}")
+def compare_vendor_quotes(
+    raw_material_id: int,
+    order_qty: float = Query(default=100.0, gt=0.0),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Rank active supplier RFQ quotes by total landed order cost and supplier reliability."""
+    mat = db.query(RawMaterial).filter(RawMaterial.id == raw_material_id).first()
+    if not mat:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Raw material not found")
+    quotes = (
+        db.query(SupplierQuote)
+        .options(joinedload(SupplierQuote.supplier))
+        .filter(SupplierQuote.raw_material_id == raw_material_id, SupplierQuote.status == "active")
+        .all()
+    )
+    ranked = []
+    for q in quotes:
+        billable_qty = max(order_qty, q.min_order_qty)
+        total_cost = round(billable_qty * q.unit_price_usd, 2)
+        reliability = q.supplier.reliability_score if q.supplier else 90.0
+        # Weighted score: lower price + faster lead time + higher reliability
+        value_score = round((reliability * 1.2) - (q.unit_price_usd * 0.5) - (q.lead_time_days * 0.8), 2)
+        ranked.append(
+            {
+                "quote_id": q.id,
+                "quote_code": q.quote_code,
+                "supplier_id": q.supplier_id,
+                "supplier_name": q.supplier.name if q.supplier else f"#{q.supplier_id}",
+                "supplier_reliability": reliability,
+                "unit_price_usd": q.unit_price_usd,
+                "lead_time_days": q.lead_time_days,
+                "min_order_qty": q.min_order_qty,
+                "total_cost_for_qty_usd": total_cost,
+                "value_score": value_score,
+            }
+        )
+    ranked.sort(key=lambda r: (r["total_cost_for_qty_usd"], -r["supplier_reliability"]))
+    return {"raw_material_id": raw_material_id, "material_name": mat.name, "order_qty": order_qty, "quotes": ranked}

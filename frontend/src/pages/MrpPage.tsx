@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { GitBranch, Play, Plus, ShoppingBag } from "lucide-react";
+import { Calculator, GitBranch, Play, Plus, ShoppingBag } from "lucide-react";
 import { apiRequest } from "../api/client";
 import { DataTable, ErrorBanner, HorizontalBarChart, KpiCard, LoadingState, Modal, StatusBadge } from "../components/UI";
 import { useAuth } from "../context/AuthContext";
@@ -24,6 +24,13 @@ export const MrpPage: React.FC = () => {
   const [runningMrp, setRunningMrp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showBomModal, setShowBomModal] = useState(false);
+  const [bomCosting, setBomCosting] = useState<{
+    bom_id: number;
+    product_name: string | null;
+    unit_material_cost: number;
+    selling_price: number;
+    material_gross_margin_pct: number;
+  } | null>(null);
 
   const [bomForm, setBomForm] = useState({
     product_id: 1,
@@ -116,6 +123,17 @@ export const MrpPage: React.FC = () => {
       body: JSON.stringify({ warehouse_id: whId }),
     });
     loadAll();
+  };
+
+  const inspectBomCosting = async (bomId: number) => {
+    const res = await apiRequest<{
+      bom_id: number;
+      product_name: string | null;
+      unit_material_cost: number;
+      selling_price: number;
+      material_gross_margin_pct: number;
+    }>(`/mrp/boms/${bomId}/costing`);
+    setBomCosting(res);
   };
 
   if (loading && boms.length === 0) return <LoadingState label="Loading BOM & MRP planning engine..." />;
@@ -237,9 +255,40 @@ export const MrpPage: React.FC = () => {
               render: (b) => b.items.map((i) => `${i.material_sku} (${i.quantity_per_unit} ${i.unit})`).join(", "),
             },
             { key: "s", header: "Status", render: (b) => <StatusBadge value={b.is_active ? "active" : "idle"} /> },
+            {
+              key: "cost",
+              header: "Unit Costing",
+              render: (b) => (
+                <button
+                  onClick={() => inspectBomCosting(b.id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
+                >
+                  <Calculator className="w-3.5 h-3.5" /> View Costing
+                </button>
+              ),
+            },
           ]}
         />
       </div>
+
+      <Modal open={!!bomCosting} title={`BOM Costing Breakdown${bomCosting?.product_name ? ` — ${bomCosting.product_name}` : ""}`} onClose={() => setBomCosting(null)}>
+        {bomCosting && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-3">
+              <KpiCard label="Unit Material Cost" value={`$${bomCosting.unit_material_cost.toLocaleString()}`} accent="amber" />
+              <KpiCard label="Selling Price" value={`$${bomCosting.selling_price.toLocaleString()}`} accent="blue" />
+              <KpiCard
+                label="Material Gross Margin"
+                value={`${bomCosting.material_gross_margin_pct}%`}
+                accent={bomCosting.material_gross_margin_pct >= 30 ? "emerald" : "rose"}
+              />
+            </div>
+            <p className="text-xs text-slate-500">
+              Computed from active BOM component quantities, raw material unit prices, and configured scrap allowances.
+            </p>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={showBomModal} title="Create Bill of Materials" onClose={() => setShowBomModal(false)}>
         <form onSubmit={createBom} className="space-y-3">

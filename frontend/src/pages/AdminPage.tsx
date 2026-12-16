@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Database, Plus, RotateCcw, ShieldCheck } from "lucide-react";
-import { apiRequest } from "../api/client";
+import { Database, Download, Plus, RotateCcw, ShieldCheck } from "lucide-react";
+import { apiRequest, downloadFile } from "../api/client";
 import { DataTable, ErrorBanner, KpiCard, LoadingState, Modal, StatusBadge } from "../components/UI";
 import { useAuth } from "../context/AuthContext";
 import type { Factory, PaginatedResponse, User } from "../types";
@@ -272,7 +272,15 @@ export const AdminPage: React.FC = () => {
           </div>
 
           <div>
-            <h2 className="text-lg font-semibold mb-3">Security & Operations Audit Trail</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="text-lg font-semibold">Security & Operations Audit Trail</h2>
+              <button
+                onClick={() => downloadFile("/admin/audit-logs/export/csv", "factorymind_audit_logs.csv")}
+                className="btn-secondary text-xs"
+              >
+                <Download className="w-3.5 h-3.5" /> Export Audit CSV
+              </button>
+            </div>
             <DataTable
               data={auditLogs}
               pageSize={8}

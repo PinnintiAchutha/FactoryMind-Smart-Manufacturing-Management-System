@@ -116,3 +116,15 @@
   - **PR #88 (`feat/organizations-department-detail`)**: Added `GET /api/v1/organizations/departments/{dept_id}/summary` machine & employee counts endpoint.
   - **PR #89 (`feat/mrp-bom-deactivate-guard`)**: Added `POST /api/v1/mrp/boms/{bom_id}/activate` toggle endpoint.
   - **PR #90 (`feat/energy-machine-leaderboard`)**: Added `GET /api/v1/energy/machines/ranking` machine kWh consumption ranking endpoint.
+- **Milestone 12 — Batch 10 Logistics Alerts, MRO Replenishment, QC Lifecycle, UI Resilience & Full Verification (`PR #91` – `PR #101`, reaching 100+ Closed & Merged PRs)**:
+  - **PR #91 (`docs/batch9-progress-sync`)**: Synced `API_DOCUMENTATION.md` and `DEVELOPMENT_PROGRESS.md` through Batch 9 (91 closed PRs).
+  - **PR #92 (`feat/logistics-delayed-alerts`)**: Added `GET /api/v1/shipments/delayed` overdue/flagged ASN alert endpoint with integration tests.
+  - **PR #93 (`feat/maintenance-spare-part-alerts`)**: Added `GET /api/v1/maintenance/spare-parts/alerts` reorder deficit and restock spend estimator.
+  - **PR #94 (`feat/production-batch-status-transition`)**: Added `PATCH /api/v1/production/batches/{batch_id}/status` enforcing QC lifecycle transitions and audit logs.
+  - **PR #95 (`feat/admin-user-detail`)**: Added `GET /api/v1/admin/users/{user_id}` single-account RBAC inspection endpoint with 404/403 tests.
+  - **PR #96 (`feat/frontend-error-boundary`)**: Added `ErrorBoundary.tsx` wrapping protected routes in `App.tsx` with retry recovery and Vitest coverage.
+  - **PR #97 (`feat/frontend-accessibility-aria`)**: Added descriptive `aria-label`, `aria-expanded`, and `aria-pressed` accessibility attributes across `Layout.tsx` controls.
+  - **PR #98 (`feat/reports-date-validation-tests`)**: Added parameterized report preview, CSV/PDF export, date filter, and 400 validation suite (`7 passed`).
+  - **PR #99 (`feat/alembic-schema-consistency-test`)**: Added SQLAlchemy `Base.metadata` & live database table/FK/PK integrity test.
+  - **PR #100 (`docs/batch10-final-verification`)**: Fixed schedule window overlap collision in `test_production_machines.py`, synced `API_DOCUMENTATION.md` and `CHANGELOG.md`, and verified full suites (`82 passed` backend `pytest`, `30 passed` frontend `vitest`, `tsc -b && vite build` clean).
+  - **PR #101 (`release/sync-develop-to-main-v2`)**: Promoted verified Batch 5–10 features, tests, and docs from `develop` into `main` (exceeding 100+ closed/merged PRs with 0 open PRs).

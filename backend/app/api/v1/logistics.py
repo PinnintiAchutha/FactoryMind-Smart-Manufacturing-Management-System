@@ -1,5 +1,6 @@
 """Supply Chain Shipments & ASN Tracking APIs."""
 
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query, status
@@ -108,3 +109,29 @@ def get_shipment_analytics(
     _current_user: User = Depends(get_current_user),
 ):
     return compute_on_time_analytics(db)
+
+
+@router.get("/delayed", response_model=List[ShipmentOut])
+def list_delayed_shipments(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    """Return active shipments that are marked delayed or past their expected arrival ETA."""
+    now_utc = datetime.now(timezone.utc)
+    active = (
+        db.query(Shipment)
+        .options(joinedload(Shipment.events))
+        .filter(~Shipment.status.in_(["delivered", "cancelled"]))
+        .order_by(Shipment.expected_arrival.asc())
+        .all()
+    )
+    delayed: List[Shipment] = []
+    for row in active:
+        eta = (
+            row.expected_arrival.replace(tzinfo=timezone.utc)
+            if row.expected_arrival.tzinfo is None
+            else row.expected_arrival
+        )
+        if row.status == "delayed" or eta < now_utc:
+            delayed.append(row)
+    return delayed

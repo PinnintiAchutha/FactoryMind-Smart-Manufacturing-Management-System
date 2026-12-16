@@ -56,6 +56,24 @@ def list_users(
     )
 
 
+@router.get("/users/{user_id}", response_model=UserOut)
+def get_user_detail(
+    user_id: int,
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(require_permissions("admin:read")),
+):
+    """Fetch full account details and resolved RBAC permissions for a single user."""
+    user = (
+        db.query(User)
+        .options(joinedload(User.role).joinedload(Role.permissions))
+        .filter(User.id == user_id)
+        .first()
+    )
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return _serialize_user(user)
+
+
 @router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def create_user(
     payload: UserCreate,

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { DataTable, KpiCard, StatusBadge } from "../components/UI";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { AuthProvider } from "../context/AuthContext";
 import { ThemeProvider, useTheme } from "../context/ThemeContext";
 import { AdminPage } from "../pages/AdminPage";
@@ -912,5 +913,30 @@ describe("FactoryMind Frontend Components & Pages", () => {
     fireEvent.click(screen.getByText("Estimate"));
     await waitFor(() => expect(screen.getByText(/Order Cycle Estimate/i)).toBeInTheDocument());
     expect(screen.getByText("25.67 h")).toBeInTheDocument();
+  });
+
+  it("catches render exceptions inside ErrorBoundary and recovers on retry", () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    let shouldThrow = true;
+    const FaultyWidget = () => {
+      if (shouldThrow) {
+        throw new Error("Simulated telemetry crash");
+      }
+      return <div>Recovered Telemetry</div>;
+    };
+
+    render(
+      <ErrorBoundary>
+        <FaultyWidget />
+      </ErrorBoundary>
+    );
+
+    expect(screen.getByText("Workspace View Interrupted")).toBeInTheDocument();
+    expect(screen.getByText("Simulated telemetry crash")).toBeInTheDocument();
+
+    shouldThrow = false;
+    fireEvent.click(screen.getByRole("button", { name: /Retry Workspace Render/i }));
+    expect(screen.getByText("Recovered Telemetry")).toBeInTheDocument();
+    consoleSpy.mockRestore();
   });
 });
